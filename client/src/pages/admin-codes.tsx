@@ -49,7 +49,10 @@ export default function AdminCodesPage() {
   const [err, setErr] = useState('');
   // The form. Names: one per line makes one code each.
   const [names, setNames] = useState('');
-  const [covers, setCovers] = useState<'both' | 'postage'>('both');
+  // 'card' (postage still paid) is the only combination that puts a REAL
+  // payment through Stripe, so it's the one to reach for when the point of
+  // the code is to test the money path rather than to give a card away.
+  const [covers, setCovers] = useState<'both' | 'postage' | 'card'>('both');
   const [maxUses, setMaxUses] = useState(1);
   const [custom, setCustom] = useState('');
   const [making, setMaking] = useState(false);
@@ -65,7 +68,7 @@ export default function AdminCodesPage() {
   useEffect(() => { void load(); }, []);
 
   const list = useMemo(() => names.split('\n').map((n) => n.trim()).filter(Boolean), [names]);
-  const costEach = (covers === 'both' ? cardPrice('photo') : 0) + shippingPrice();
+  const costEach = (covers === 'postage' ? 0 : cardPrice('photo')) + (covers === 'card' ? 0 : shippingPrice());
   const totals = useMemo(() => ({
     made: codes.length,
     used: codes.reduce((a, c) => a + c.uses, 0),
@@ -82,8 +85,8 @@ export default function AdminCodesPage() {
       for (const label of list) {
         const r = await apiRequest('POST', '/api/admin/comp-codes', {
           label,
-          coversShipping: true,
-          coversCard: covers === 'both',
+          coversShipping: covers !== 'card',
+          coversCard: covers !== 'postage',
           maxUses,
           ...(custom.trim() ? { code: custom.trim() } : {}),
         });
@@ -108,8 +111,14 @@ export default function AdminCodesPage() {
     } catch { setErr('Could not change that code.'); }
   };
 
-  const dm = (c: Pick<Code, 'code' | 'coversCard' | 'coversShipping'>) =>
-    `Here's your Celebrait gift code: ${c.code}\n\nMake your card at celebrait.co.uk (it's free to make). At checkout, tap "Got a code?" and enter it. ${c.coversCard && c.coversShipping ? 'The card and the postage are on us.' : 'The postage is on us.'}`;
+  const dm = (c: Pick<Code, 'code' | 'coversCard' | 'coversShipping'>) => {
+    const covered = c.coversCard && c.coversShipping
+      ? 'The card and the postage are on us.'
+      : c.coversCard
+        ? `The card is on us, so it's just the ${formatMoney(shippingPrice())} postage to pay.`
+        : 'The postage is on us.';
+    return `Here's your Celebrait gift code: ${c.code}\n\nMake your card at celebrait.co.uk (it's free to make). At checkout, tap "Got a code?" and enter it. ${covered}`;
+  };
 
   return (
     <div className="mx-auto max-w-5xl px-6 py-10">
@@ -161,6 +170,10 @@ export default function AdminCodesPage() {
               <label className="mt-2 flex cursor-pointer items-start gap-2 text-[13.5px] text-keeper-body">
                 <input type="radio" name="covers" checked={covers === 'postage'} onChange={() => setCovers('postage')} className="mt-1" data-testid="covers-postage" />
                 <span><b className="text-keeper-ink">Postage only.</b> The card is still {formatMoney(cardPrice('photo'))}, or free if they add three dates.</span>
+              </label>
+              <label className="mt-2 flex cursor-pointer items-start gap-2 text-[13.5px] text-keeper-body">
+                <input type="radio" name="covers" checked={covers === 'card'} onChange={() => setCovers('card')} className="mt-1" data-testid="covers-card" />
+                <span><b className="text-keeper-ink">Card only.</b> They pay the {formatMoney(shippingPrice())} postage. The only option where money actually moves, so use it when you want the order to go through Stripe and Prodigi for real.</span>
               </label>
             </fieldset>
             <div className="flex flex-wrap items-end gap-4">
