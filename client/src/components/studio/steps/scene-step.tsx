@@ -45,12 +45,31 @@
 // the old path buttons are gone: the panels say it every time. The chat
 // (signed-in only) is a text link under the panels.
 //
+// WRITE FIRST, IDEAS ON A LINK 2026-11-30 (Aidan: "describe yourself
+// should be more front and centre and get ideas the option rather than
+// vice versa"... "flat link, but not too flat, clearly there"). The
+// 2026-11-18 chooser is gone: the scene box is open on arrival and the
+// helper is one link beneath it.
+//
+// The trigger was a real card. A customer briefed "Christmas garden,
+// mum gardening and dad building something in the background" and the
+// helper returned a serene winter garden with lights on the fence. It
+// had to: its prompt forbids naming or counting people (four iterations
+// of pain behind that — see studio-scene-suggest.ts), so both people
+// and both jobs were stripped, leaving one de-personed action. Yet the
+// LIVE group image prompt asks for exactly what he wanted — "animate
+// each person INDEPENDENTLY... distinct activities, distinct
+// expressions" for 2-4 people — and the scene text reaches it verbatim.
+// So the helper was overruling a capability we already have, and the
+// chooser was sending most people through it. Writing your own scene is
+// the most faithful path in the product; it is now the default one.
+//
 // Cost is not a constraint here: gpt-4o-mini, ~£0.0005 per set of
 // three — 0.24% of a card. Rerolls are UNCAPPED (Aidan 2026-08-13,
 // "don't limit the user") — an earlier 3-set cap was a UX-signal idea
 // that in practice just told an engaged user no.
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { friendlyError } from '@/lib/friendly-error';
 import { Loader2, RefreshCw, Check, Sparkles, PenLine, MessageCircle } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
@@ -140,19 +159,19 @@ export function SceneStep({ state, onChange, cardId, guest = false }: SceneStepP
    *  via "See ideas" does NOT refetch — the reroll inside the modal is
    *  the only thing that spends a set. */
   const [suggestOpen, setSuggestOpen] = useState(false);
-  /** Progressive reveal for the editor. An empty "Your scene" box under
-   *  the tiles read as a second job to do; now it appears when there's
-   *  something to edit (picked a tile / returning with a scene) or the
-   *  user asks to write their own. Latches on — it never hides again
-   *  mid-edit, even if they delete every character. */
-  const [editorOpen, setEditorOpen] = useState(
-    () => (state.scene?.description ?? '').trim().length > 0,
-  );
-  /** Which of the two routes is open. Nothing is preselected on a fresh
-   *  step: the panels are the question. Coming back to a scene reopens
-   *  the route it was made by. */
-  const [route, setRoute] = useState<SceneRoute | null>(() => {
-    if (!(state.scene?.description ?? '').trim()) return null;
+  /** The progressive reveal that used to gate this box is gone
+   *  (2026-11-30). It existed because an empty "Your scene" box sitting
+   *  under the suggestion tiles read as a second job to do. Now the box
+   *  comes first and the ideas panel is the thing that appears, so the
+   *  box is simply always there: opening the helper must never pull the
+   *  step's one input out from under someone. */
+  /** Which route is open. 'write' on a fresh step — the scene box is the
+   *  step, not one of two things to choose between (see the 2026-11-30
+   *  note at the top of this file). Coming back to a scene reopens the
+   *  route it was made by, so the brief that produced it is still there
+   *  to re-steer. */
+  const [route, setRoute] = useState<SceneRoute>(() => {
+    if (!(state.scene?.description ?? '').trim()) return 'write';
     return state.scene?.source === 'manual' ? 'write' : 'ideas';
   });
   const ideasRef = useRef<HTMLElement | null>(null);
@@ -229,7 +248,6 @@ export function SceneStep({ state, onChange, cardId, guest = false }: SceneStepP
     setSuggestOpen(false);
     setLocal(s.text);
     setChosenId(s.id);
-    setEditorOpen(true);
     // Re-picking restarts the glow rather than stacking timers.
     if (glowTimerRef.current) clearTimeout(glowTimerRef.current);
     setJustFilled(true);
@@ -246,11 +264,6 @@ export function SceneStep({ state, onChange, cardId, guest = false }: SceneStepP
     setTimeout(() => {
       textareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }, 80);
-  };
-
-  const chooseWrite = () => {
-    setRoute('write');
-    setTimeout(() => textareaRef.current?.focus(), 80);
   };
 
   /** No autofocus here: the brief's rotating examples only play while it
@@ -410,77 +423,109 @@ export function SceneStep({ state, onChange, cardId, guest = false }: SceneStepP
   const busy = suggestMutation.isPending;
   const firstName = (state.recipient?.name ?? '').trim().split(/\s+/)[0] || '';
   const them = firstName || 'them';
-  // The editor shows for the write route, once an idea has been picked,
-  // and whenever there is already a scene to edit.
-  const showEditor = route === 'write' || editorOpen || local.trim().length > 0;
 
   return (
     <div className="max-w-2xl mx-auto space-y-4">
-      {/* ── The choice ─────────────────────────────────────────────
-          Two equal panels. Each says who it suits, what it is and the
-          three things that happen, so nobody has to guess what a button
-          will do. Stacked on phones, ideas first. */}
-      <p className="text-sm text-keeper-body">
-        Two ways to do this. Pick one, and you can switch at any time.
-      </p>
-      {/* On phones, once a route is chosen the two panels shrink to a
-          side-by-side switch (name + tick only), so the box you just
-          opened sits right under your thumb instead of a screen below. */}
-      <div
-        className={`grid gap-3 sm:grid-cols-2 ${route ? 'grid-cols-2' : ''}`}
-        role="group"
-        aria-label="How to set the scene"
-      >
-        <RouteCard
-          active={route === 'ideas'}
-          compact={route !== null}
-          onClick={chooseIdeas}
-          icon={<Sparkles className="h-4 w-4" />}
-          kicker="Not sure what to put?"
-          title="Give me scene ideas"
-          steps={[
-            `Type a few words about ${them}`,
-            'We write three scenes',
-            'Pick one and change any word you like',
-          ]}
-          testId="btn-scene-get-ideas"
-        />
-        <RouteCard
-          active={route === 'write'}
-          compact={route !== null}
-          onClick={chooseWrite}
-          icon={<PenLine className="h-4 w-4" />}
-          kicker="Know the moment already?"
-          title="I'll write it myself"
-          steps={[
-            firstName ? `Say where ${firstName} is and what's happening` : "Say where they are and what's happening",
-            'Keep it to a sentence or two',
-            'We draw the card front from your words',
-          ]}
-          testId="btn-scene-write-own"
-        />
+      {/* ── Your scene ─────────────────────────────────────────────
+          The box IS the step now (Aidan 2026-11-30), open on arrival,
+          with the rotating examples teaching the shape the two panels
+          used to describe. Where every route still lands. No entrance
+          animation: it is the first thing on the step, and a box that
+          fades in on arrival reads as something still loading. */}
+      <div>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+            <Label
+              htmlFor="scene-description"
+              className="whitespace-nowrap text-sm font-semibold text-keeper-ink"
+            >
+              Your scene
+            </Label>
+            <span className="text-xs text-keeper-meta">
+              {local.trim().length === 0
+                ? 'a sentence or two is plenty'
+                : 'edit freely, this exact text guides the artwork'}
+            </span>
+          </div>
+          <Textarea
+            ref={textareaRef}
+            id="scene-description"
+            value={local}
+            onChange={(e) => {
+              setLocal(e.target.value);
+              // Editing breaks the tie to the tile it came from — the
+              // source enum still records it as suggestion_edited.
+              setChosenId(null);
+              scheduleCommit(e.target.value);
+            }}
+            onFocus={() => setFocused(true)}
+            onBlur={() => {
+              setFocused(false);
+              commit();
+            }}
+            // The typed-out examples stop on focus (they'd fight the
+            // cursor), so hold one still example there rather than
+            // leaving a blank box under the cursor.
+            placeholder={
+              focused && local.length === 0 && placeholders[0]
+                ? `For example: ${placeholders[0]}`
+                : placeholderText
+            }
+            rows={6}
+            className={`mt-1.5 min-h-[140px] text-base resize-y bg-white focus-visible:border-brand focus-visible:ring-brand/20 transition-all duration-500 ${
+              justFilled
+                ? 'border-brand ring-4 ring-brand/30 shadow-lg shadow-brand/20'
+                : 'border-brand-light'
+            }`}
+            // aria-live=off so the animated placeholder doesn't spam
+            // screen readers with every keystroke-of-text change.
+            aria-live="off"
+            data-testid="input-scene-description"
+          />
+          {local.length > 0 && (
+            <p className="mt-1 text-[11px] text-keeper-meta">
+              {local.length} characters
+            </p>
+          )}
       </div>
 
-      {/* The chat is the one "stuck?" affordance, signed-in only. A link,
-          not a third panel: the choice above stays a choice of two. */}
-      {!guest && (
-        <p className="text-sm text-keeper-body">
-          Can't decide?{' '}
-          <button
-            type="button"
-            onClick={() => setBrainstormOpen(true)}
-            className="inline-flex items-center gap-1 font-semibold text-brand-dark underline-offset-4 hover:underline"
-            data-testid="btn-scene-ai-help"
-          >
-            <MessageCircle className="h-3.5 w-3.5" />
-            Chat it through with us
-          </button>
-        </p>
-      )}
+      {/* ── If you'd rather not start from nothing ─────────────────
+          A link, not a panel (Aidan 2026-11-30: "flat link, but not too
+          flat, clearly there"). The two equal panels made the step read
+          as a fork you had to resolve before you could do anything, and
+          they sent most people down the helper — which is the one path
+          that rewrites what they asked for. A standing underline and the
+          icon keep it findable without competing with the box above. */}
+      <div className="text-[15px] text-keeper-body">
+        Not sure what to put?{' '}
+        <button
+          type="button"
+          onClick={chooseIdeas}
+          className="inline-flex items-center gap-1.5 py-1 font-semibold text-brand-dark underline decoration-brand/40 decoration-2 underline-offset-4 hover:decoration-brand"
+          data-testid="btn-scene-get-ideas"
+        >
+          <Sparkles className="h-4 w-4" />
+          Give me three ideas
+        </button>
+        {!guest && (
+          <>
+            <span className="text-keeper-meta">, or </span>
+            <button
+              type="button"
+              onClick={() => setBrainstormOpen(true)}
+              className="font-medium text-brand-dark underline-offset-4 hover:underline"
+              data-testid="btn-scene-ai-help"
+            >
+              chat it through with us
+            </button>
+          </>
+        )}
+      </div>
 
-      {/* ── Route 1: ideas ─────────────────────────────────────────
-          The brief steers, the picker answers. Tinted ground so it reads
-          as belonging to the selected panel above. */}
+      {/* ── The ideas route ───────────────────────────────────────
+          The brief steers, the picker answers. Sits directly under the
+          link that opens it, so nothing above the fold moves when you
+          tap. Tinted ground so it reads as a thing that just appeared
+          rather than part of the step proper. */}
       {route === 'ideas' && (
         <motion.section
           ref={ideasRef}
@@ -549,74 +594,6 @@ export function SceneStep({ state, onChange, cardId, guest = false }: SceneStepP
           </p>
         </motion.section>
       )}
-
-      {/* ── Your scene ─────────────────────────────────────────────
-          Where both routes land. Open straight away on the write route;
-          on the ideas route it appears once a scene has been picked, so
-          an empty box never reads as a second job to do. */}
-      {showEditor ? (
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }}
-        >
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-            <Label
-              htmlFor="scene-description"
-              className="whitespace-nowrap text-sm font-semibold text-keeper-ink"
-            >
-              Your scene
-            </Label>
-            <span className="text-xs text-keeper-meta">
-              {route === 'write' && local.trim().length === 0
-                ? 'a sentence or two is plenty'
-                : 'edit freely, this exact text guides the artwork'}
-            </span>
-          </div>
-          <Textarea
-            ref={textareaRef}
-            id="scene-description"
-            value={local}
-            onChange={(e) => {
-              setLocal(e.target.value);
-              // Once there is a scene, the box stays for the rest of the visit.
-              if (e.target.value.trim()) setEditorOpen(true);
-              // Editing breaks the tie to the tile it came from — the
-              // source enum still records it as suggestion_edited.
-              setChosenId(null);
-              scheduleCommit(e.target.value);
-            }}
-            onFocus={() => setFocused(true)}
-            onBlur={() => {
-              setFocused(false);
-              commit();
-            }}
-            // The typed-out examples stop on focus (they'd fight the
-            // cursor). The write route focuses the box straight away, so
-            // hold one still example there rather than a blank box.
-            placeholder={
-              focused && local.length === 0 && placeholders[0]
-                ? `For example: ${placeholders[0]}`
-                : placeholderText
-            }
-            rows={6}
-            className={`mt-1.5 min-h-[140px] text-base resize-y bg-white focus-visible:border-brand focus-visible:ring-brand/20 transition-all duration-500 ${
-              justFilled
-                ? 'border-brand ring-4 ring-brand/30 shadow-lg shadow-brand/20'
-                : 'border-brand-light'
-            }`}
-            // aria-live=off so the animated placeholder doesn't spam
-            // screen readers with every keystroke-of-text change.
-            aria-live="off"
-            data-testid="input-scene-description"
-          />
-          {local.length > 0 && (
-            <p className="mt-1 text-[11px] text-keeper-meta">
-              {local.length} characters
-            </p>
-          )}
-        </motion.div>
-      ) : null}
 
       {/* ── The picker (Aidan: "the pop up worked well") ───────────
           Choosing happens in a focused frame; the page stays calm.
@@ -784,80 +761,6 @@ export function SceneStep({ state, onChange, cardId, guest = false }: SceneStepP
         }}
       />
     </div>
-  );
-}
-
-/** One of the two routes on the chooser. A single big button: the
- *  situation it suits, the route's name, the three things that happen,
- *  and whether it is the one that's open. Spans, not a list, because a
- *  button may only hold phrasing content. */
-function RouteCard({
-  active,
-  compact,
-  onClick,
-  icon,
-  kicker,
-  title,
-  steps,
-  testId,
-}: {
-  active: boolean;
-  /** Phones only: name and tick, no steps. Wider screens always show it all. */
-  compact: boolean;
-  onClick: () => void;
-  icon: ReactNode;
-  kicker: string;
-  title: string;
-  steps: string[];
-  testId: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      data-testid={testId}
-      className={`group flex h-full flex-col rounded-2xl border text-left transition-all sm:p-5 ${
-        compact ? 'p-3' : 'p-4'
-      } ${
-        active
-          ? 'border-brand bg-brand-muted/50 ring-2 ring-brand/25 shadow-md'
-          : 'border-keeper-hair bg-white shadow-sm hover:-translate-y-px hover:border-brand/60 hover:shadow-md'
-      }`}
-    >
-      <span className="flex items-center justify-between gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-light text-brand-dark">
-          {icon}
-        </span>
-        <span
-          aria-hidden
-          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
-            active ? 'border-brand-dark bg-brand-dark text-brand-foreground' : 'border-keeper-hair bg-white group-hover:border-brand/60'
-          }`}
-        >
-          {active && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
-        </span>
-      </span>
-      <span className={`mt-3 text-xs font-semibold uppercase tracking-wider text-brand-dark ${compact ? 'hidden sm:block' : 'block'}`}>
-        {kicker}
-      </span>
-      <span className={`block font-semibold leading-snug text-keeper-ink sm:mt-1 sm:text-lg ${compact ? 'mt-2.5 text-[15px]' : 'mt-1 text-lg'}`}>
-        {title}
-      </span>
-      <span className={`mt-3 flex-col gap-2 ${compact ? 'hidden sm:flex' : 'flex'}`}>
-        {steps.map((step, i) => (
-          <span key={i} className="flex items-start gap-2.5 text-sm leading-snug text-keeper-body">
-            <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-light text-[11px] font-bold text-brand-dark">
-              {i + 1}
-            </span>
-            <span>{step}</span>
-          </span>
-        ))}
-      </span>
-      <span className={`mt-auto pt-4 text-sm font-semibold text-brand-dark ${compact ? 'hidden sm:block' : 'block'}`}>
-        {active ? 'Selected' : 'Choose this'}
-      </span>
-    </button>
   );
 }
 
