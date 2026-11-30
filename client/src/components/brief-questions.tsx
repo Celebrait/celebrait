@@ -9,7 +9,7 @@
 // itself round-trips through the URL (briefToSearch / readBriefFromSearch)
 // so refresh, back and the hand-off to /make all carry it.
 
-import { Fragment, useMemo, useState, useEffect } from 'react';
+import { Fragment, useMemo, useState, useEffect, useRef } from 'react';
 import { Check, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { useTypewriter } from '@/hooks/use-typewriter';
@@ -341,6 +341,28 @@ export function BriefQuestions({ brief, onChange, onDone, skin, initialStep = 0,
   const idx = Math.min(qIndex, questions.length - 1);
   useEffect(() => { onStepChange?.(idx, questions); }, [idx, questions]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (jumpTo != null) setQIndex(jumpTo); }, [jumpTo]);
+  // PHONES: bring each new question to the top of the screen (Aidan
+  // 2026-11-30). The questions swap in place, so without this the next
+  // one renders wherever the last chip happened to be — tap something
+  // near the bottom of the viewport and the new question's heading is
+  // off-screen above you, which reads as "nothing happened". Skipped on
+  // the first render (the page must not yank on load) and on desktop,
+  // where the whole block is already in view and a scroll is a jolt for
+  // nothing. Hooks live above every early return (hard rule).
+  const qRef = useRef<HTMLDivElement | null>(null);
+  const settled = useRef(false);
+  useEffect(() => {
+    if (!settled.current) { settled.current = true; return; }
+    const el = qRef.current;
+    if (!el || typeof window === 'undefined' || window.innerWidth >= 768) return;
+    // scroll-mt on the element below, not an offset computed here: the
+    // banner and the floating header are ~116px of fixed chrome at the
+    // top, and a plain scrollTo put the question's heading underneath
+    // them. Over-clearing by a few pixels just leaves a little air; under-
+    // clearing hides the heading, which is the whole bug.
+    const jump = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ block: 'start', behavior: jump ? 'auto' : 'smooth' });
+  }, [idx]);
   const question = questions[idx];
   // The interest field's placeholder types itself out while it's empty —
   // examples chosen for the recipient, restarting if they change who.
@@ -381,7 +403,7 @@ export function BriefQuestions({ brief, onChange, onDone, skin, initialStep = 0,
 
   return (
     <div className={compact ? 'min-h-[300px] flex flex-col' : 'flex flex-col'}>
-      <div className="flex-1">
+      <div className="flex-1 scroll-mt-[128px]" ref={qRef}>
         {question === 'who' && (
           <>
             <p className={s.h1}>{skin === 'landing' ? "Start here. Who's it for?" : "Right, who's the card for?"}</p>
@@ -392,10 +414,40 @@ export function BriefQuestions({ brief, onChange, onDone, skin, initialStep = 0,
               ))}
             </div>
             {brief.who && AMBIGUOUS.has(brief.who) && (
-              <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-keeper-body">
-                for a…
-                {(['him', 'her'] as const).map((g) => <button key={g} type="button" className={s.chip(shown('gender', brief.gender === g))} onClick={() => { touch('gender'); set({ gender: brief.gender === g ? null : g }); }}>{g}</button>)}
-                <button type="button" className={s.chip(shown('gender', brief.gender === null))} onClick={() => { touch('gender'); set({ gender: null }); }}>not saying</button>
+              // Six of the 24 chips (Partner, Cousin, Best mate, Friend,
+              // Colleague, Someone else) imply no him or her, so the flow
+              // has to stop and ask. It used to ask in a whisper: a "for
+              // a…" lead-in in body text, chips at the bottom of a long
+              // grid, and NO auto-advance — so tapping one of those six
+              // looked like it had done nothing at all, and a quarter of
+              // the recipient list was a silent dead end (Aidan
+              // 2026-11-30: "too discrete"). Now it's a question in its
+              // own right, at the same weight as the one above it, and
+              // any of the three answers moves you on.
+              <div className="mt-5 border-t border-keeper-hair pt-4">
+                <p className={s.h1}>Is that a him or a her?</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {(['him', 'her'] as const).map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      className={s.chip(shown('gender', brief.gender === g))}
+                      onClick={() => { touch('gender'); onChange({ ...brief, gender: g }); setQIndex(idx + 1); }}
+                    >
+                      {g === 'him' ? 'Him' : 'Her'}
+                    </button>
+                  ))}
+                  {/* Only lit once it has actually been chosen: null is also
+                      the untouched state, and a pre-lit chip read as an
+                      answer nobody had given. */}
+                  <button
+                    type="button"
+                    className={s.chip(shown('gender', touched.has('gender') && brief.gender === null))}
+                    onClick={() => { touch('gender'); onChange({ ...brief, gender: null }); setQIndex(idx + 1); }}
+                  >
+                    Rather not say
+                  </button>
+                </div>
               </div>
             )}
           </>
