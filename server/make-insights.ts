@@ -21,6 +21,7 @@ import { sql, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from './db';
 import { users } from '@shared/schema';
+import { resolveStoredImageUrl } from './image-storage';
 
 export const MAKE_STEPS = ['landed', 'started', 'questions', 'drawn', 'picked', 'finished', 'buy'] as const;
 /** The photo route's own journey (2026-11-27). 'drawn' and 'finished'
@@ -159,6 +160,7 @@ export function registerMakeInsights(app: Express): void {
         select s.set_id, s.created_at, s.occasion, s.tone, s.recipient, s.interest, s.dislike, s.fronts, s.flagged,
                pk.detail as picked,
                fc.id as card_id,
+               fc.front_image_path, fc.front_image_url,
                (fc.id is not null and exists (
                  select 1 from studio_orders so where so.card_id = fc.id and so.payment_status = 'paid'
                )) as paid
@@ -168,7 +170,8 @@ export function registerMakeInsights(app: Express): void {
           order by st.created_at desc limit 1
         ) pk on true
         left join lateral (
-          select id from cards c where c.source = 'maker' and c.conversation_data->'concept'->>'setId' = s.set_id
+          select id, front_image_path, front_image_url
+          from cards c where c.source = 'maker' and c.conversation_data->'concept'->>'setId' = s.set_id
           order by c.id desc limit 1
         ) fc on true
         where s.created_at >= now() - ${days} * interval '1 day'
@@ -181,7 +184,10 @@ export function registerMakeInsights(app: Express): void {
         days, occasion: o, route: 'maker',
         funnel: [...MAKE_STEPS.map((s) => ({ step: s, n: counts[s]?.n ?? 0, fromMeta: counts[s]?.fromMeta ?? 0 })),
           { step: 'paid', n: (paid.rows[0] as { n: number } | undefined)?.n ?? 0, fromMeta: null }],
-        sets: sets.rows,
+        sets: (sets.rows as any[]).map(({ front_image_path, front_image_url, ...r }) => ({
+          ...r,
+          front_src: resolveStoredImageUrl(front_image_path, front_image_url),
+        })),
       });
     } catch (err) {
       console.error('[MAKE-INSIGHTS] admin read failed:', err);
@@ -192,8 +198,9 @@ export function registerMakeInsights(app: Express): void {
 
 /** The photo route's half of /admin/maker. Its cards live in `cards`
  *  (source 'photo', drawn in the studio pipeline, guests included), so
- *  "what people made" is read from there: the scene they wrote and the
- *  words for the front, never their photo. */
+ *  "what people made" is read from there: the scene they wrote, the
+ *  words for the front, and the artwork we drew. Never the photo they
+ *  uploaded — the finished front is ours, the source photo is theirs. */
 async function photoInsights(days: number, o: string | null) {
   const steps = await db.execute(sql`
     select step, count(*)::int as n,
@@ -216,6 +223,11 @@ async function photoInsights(days: number, o: string | null) {
            c.conversation_data->'scene'->>'description' as scene,
            c.conversation_data->'front'->>'mode' as front_mode,
            c.conversation_data->'front'->>'text' as front_text,
+           -- The artwork itself (Aidan 2026-11-30: "can I SEE the front
+           -- cards drawn if they didn't buy"). Both columns, resolved
+           -- below, because pre-R2 rows only have the legacy url.
+           c.front_image_path, c.front_image_url,
+           c.inside_image_path, c.inside_image_url,
            (u.email like '%@guests.celebrait.co.uk') as guest,
            exists (select 1 from studio_orders so where so.card_id = c.id and so.payment_status = 'paid') as paid
     from cards c left join users u on u.id = c.user_id
@@ -233,6 +245,13 @@ async function photoInsights(days: number, o: string | null) {
     funnel: [...PHOTO_STEPS.map((s) => ({ step: s, n: counts[s]?.n ?? 0, fromMeta: counts[s]?.fromMeta ?? 0 })),
       { step: 'paid', n: (paid.rows[0] as { n: number } | undefined)?.n ?? 0, fromMeta: null }],
     sets: [],
-    photoCards: made.rows,
+    // Drop the raw storage columns and hand the client one ready URL per
+    // side — the same resolver the studio uses, so an admin thumbnail and
+    // the customer's own card can never resolve to different places.
+    photoCards: (made.rows as any[]).map(({ front_image_path, front_image_url, inside_image_path, inside_image_url, ...r }) => ({
+      ...r,
+      front_src: resolveStoredImageUrl(front_image_path, front_image_url),
+      inside_src: resolveStoredImageUrl(inside_image_path, inside_image_url),
+    })),
   };
 }

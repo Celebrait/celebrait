@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
+import { CardImage } from '@/components/card-image';
 
 type FunnelRow = { step: string; n: number; fromMeta: number | null };
 type SetRow = {
@@ -13,10 +14,16 @@ type SetRow = {
   recipient: string | null; interest: string | null; dislike: string | null;
   fronts: Array<{ front_text: string; art_direction?: string; tone?: string }>;
   flagged: string[] | null; picked: string | null; card_id: number | null; paid: boolean;
+  /** The front we drew, once they finished a card from this set. Null
+   *  while they only picked, or never picked. */
+  front_src: string | null;
 };
 type PhotoRow = {
   card_id: number; created_at: string; status: string; recipient: string | null; occasion: string | null;
   scene: string | null; front_mode: string | null; front_text: string | null; guest: boolean | null; paid: boolean;
+  /** Ready-to-render URLs from the server (R2 or local). Null until that
+   *  side has actually been drawn. */
+  front_src: string | null; inside_src: string | null;
 };
 type MakerResponse = { days: number; occasion: string | null; route: 'maker' | 'photo'; funnel: FunnelRow[]; sets: SetRow[]; photoCards?: PhotoRow[] };
 
@@ -36,6 +43,25 @@ const STEP_LABEL: Record<string, string> = {
   buy: 'Tapped Buy',
   paid: 'Paid',
 };
+
+/** A drawn side of a card, at thumbnail size. Square because the product
+ *  is 6x6. <CardImage> not <img>: R2 only sends CORS headers when the
+ *  request carries an Origin, and a bare <img> poisons the cache for the
+ *  3D viewer (see card-image.tsx). Click opens the full-size file. */
+function Thumb({ src, label }: { src: string | null; label: string }) {
+  if (!src) return null;
+  return (
+    <a
+      href={src}
+      target="_blank"
+      rel="noreferrer"
+      title={`${label} — open full size`}
+      className="block w-20 shrink-0 overflow-hidden rounded-lg border border-keeper-hair bg-stone-50 md:w-28"
+    >
+      <CardImage src={src} alt={label} loading="lazy" className="aspect-square w-full object-cover" />
+    </a>
+  );
+}
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -122,14 +148,21 @@ export default function AdminMakerPage() {
           {data.route === 'photo' ? (
           <div className="rounded-xl border border-keeper-hair bg-white">
             <h2 className="border-b border-keeper-hair px-4 py-3 text-sm font-semibold text-keeper-ink">
-              What people made <span className="font-normal text-keeper-meta">({data.photoCards?.length ?? 0}{data.photoCards?.length === 150 ? ', newest 150' : ''} · their words only, never their photo · your own admin cards left out)</span>
+              What people made <span className="font-normal text-keeper-meta">({data.photoCards?.length ?? 0}{data.photoCards?.length === 150 ? ', newest 150' : ''} · their words and the card we drew, never the photo they uploaded · your own admin cards left out)</span>
             </h2>
             {!data.photoCards?.length ? (
               <p className="px-4 py-8 text-center text-sm text-keeper-meta">No photo cards yet in this window.</p>
             ) : (
               <div className="divide-y divide-keeper-hair">
                 {data.photoCards.map((c) => (
-                  <div key={c.card_id} className="px-4 py-4">
+                  <div key={c.card_id} className="flex gap-3 px-4 py-4 md:gap-4">
+                    {(c.front_src || c.inside_src) && (
+                      <div className="flex shrink-0 gap-2">
+                        <Thumb src={c.front_src} label="Front" />
+                        <Thumb src={c.inside_src} label="Inside" />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
                       <span className="text-xs tabular-nums text-keeper-meta">{when(c.created_at)}</span>
                       <span className="font-semibold text-keeper-ink">{c.recipient || 'Someone'}</span>
@@ -155,6 +188,7 @@ export default function AdminMakerPage() {
                       <span className="text-keeper-meta">Front: </span>
                       {c.front_mode === 'none' ? 'no words' : c.front_text || 'we picked the words'}
                     </p>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -170,7 +204,9 @@ export default function AdminMakerPage() {
             ) : (
               <div className="divide-y divide-keeper-hair">
                 {data.sets.map((s) => (
-                  <div key={`${s.set_id}-${s.created_at}`} className="px-4 py-4">
+                  <div key={`${s.set_id}-${s.created_at}`} className="flex gap-3 px-4 py-4 md:gap-4">
+                    <Thumb src={s.front_src} label="Front" />
+                    <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
                       <span className="text-xs tabular-nums text-keeper-meta">{when(s.created_at)}</span>
                       <span className="font-semibold text-keeper-ink">{s.recipient || 'Anyone'}</span>
@@ -211,6 +247,7 @@ export default function AdminMakerPage() {
                         <ul className="mt-1 list-disc space-y-0.5 pl-5">{s.flagged.map((v, i) => <li key={i}>{v}</li>)}</ul>
                       </details>
                     )}
+                    </div>
                   </div>
                 ))}
               </div>
