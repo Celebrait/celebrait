@@ -278,8 +278,14 @@ export default function DoorwayBPage() {
       {/* The lingering-visitor popup, which this door never had: it was
           written as the free-card invite and only mounted on /photo. With
           no offer it asks for the same email the section above does
-          (Aidan 2026-11-27: "a pop up if they're lingering?"). */}
-      <FreeCardInvite />
+          (Aidan 2026-11-27: "a pop up if they're lingering?").
+          Off in ad mode (Aidan 2026-11-30): it floats bottom-right over
+          the recipient chips, so on a phone it covers part of the one
+          thing we want tapped — and it asks for an email, or points at
+          the photo route, at the moment someone is a single tap from
+          starting. Lingering is the wrong read of a visitor who has just
+          been dropped straight onto question one. */}
+      {!adMode && <FreeCardInvite />}
     </div>
   );
 }
