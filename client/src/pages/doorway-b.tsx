@@ -74,11 +74,11 @@ export default function DoorwayBPage() {
   // with a flag" would make the two rungs identical and the funnel
   // unreadable. For ad traffic the number to watch is "Answered the
   // questions".
-  const [started, setStarted] = useState<boolean>(() => {
-    if (brief.who.trim().length > 0) return true;
-    if (typeof window === 'undefined') return false;
-    return new URLSearchParams(window.location.search).has('start');
-  });
+  // Read once on arrival, like the Christmas phase below: the brief
+  // rewrites the query string on the first answer, so re-reading it later
+  // would silently switch ad mode off mid-flow.
+  const [adMode] = useState<boolean>(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('start'));
+  const [started, setStarted] = useState<boolean>(() => brief.who.trim().length > 0 || adMode);
   // THE CHRISTMAS PAGE (2026-11-18): the Christmas ad lands on
   // /create?occasion=christmas. While Christmas orders are open that link
   // turns this page Christmas: the last order date up top, Christmas
@@ -206,7 +206,14 @@ export default function DoorwayBPage() {
             </div>
           </div>
 
-          {/* ── The wall: real cards, drifting ── */}
+          {/* ── The wall: real cards, drifting ──
+              Off in ad mode (Aidan 2026-11-30). Someone who arrived on the
+              questions is being asked for their first tap; a drifting row
+              of other people's cards sits directly under that, competing
+              for it.
+              The organic page keeps the wall: there it's the proof that
+              earns the Get started press. */}
+          {!adMode && (
           <div className="mt-12 md:mt-16">
             <div className="mx-auto max-w-6xl px-6">
               {/* The fixed walls are OUR examples (made-up briefs and faces),
@@ -222,6 +229,7 @@ export default function DoorwayBPage() {
                 : <CardDrift cards={MAKER_WALL} />}
             </div>
           </div>
+          )}
 
           {/* The carousel IS the shelf (Aidan: the full wall beneath it
               was "too much") — two links into the racks proper, which
