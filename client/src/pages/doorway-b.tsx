@@ -61,7 +61,24 @@ export default function DoorwayBPage() {
   };
   // "Get started" swaps the hero copy for the questions, same spot. A
   // brief already in the URL means they're mid-way — open on the questions.
-  const [started, setStarted] = useState<boolean>(() => brief.who.trim().length > 0);
+  // A brief already in the URL means they're mid-way — open on the
+  // questions. So does ?start=1, which is how ad traffic arrives
+  // (2026-11-30): on the first day the Christmas ad sent 37 people to
+  // this page and NOT ONE pressed Get started, so the ad link now opens
+  // straight on "Who's it for?" and the first tap is a recipient rather
+  // than a decision to begin. Everything else on the page stays put
+  // below — the last order date, the price, the wall — so nothing is
+  // traded away, and dropping the flag from the ad URL reverts it with
+  // no deploy. Deliberately NOT firing makeStep('started') here: that
+  // step means "pressed the button", and quietly widening it to "landed
+  // with a flag" would make the two rungs identical and the funnel
+  // unreadable. For ad traffic the number to watch is "Answered the
+  // questions".
+  const [started, setStarted] = useState<boolean>(() => {
+    if (brief.who.trim().length > 0) return true;
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).has('start');
+  });
   // THE CHRISTMAS PAGE (2026-11-18): the Christmas ad lands on
   // /create?occasion=christmas. While Christmas orders are open that link
   // turns this page Christmas: the last order date up top, Christmas

@@ -115,7 +115,7 @@ export default function AdminMakerPage() {
             <p className="border-t border-keeper-hair px-4 py-2.5 text-xs text-keeper-meta">
               {data.route === 'photo'
                 ? '"Landed" and "Tapped Get started" are counted on /photo (Christmas and everyday). "Front drawn" and "Finished" are counted by the server as each card is drawn. "From Meta" needs utm_source=meta on the ad\'s link.'
-                : '"Landed", "Tapped Get started" and "Answered the questions" are counted on the Christmas page and the everyday /create page. "From Meta" needs utm_source=meta on the ad\'s link.'}
+                : '"Landed", "Tapped Get started" and "Answered the questions" are counted on the Christmas page and the everyday /create page. "From Meta" needs utm_source=meta on the ad\'s link. An ad link carrying start=1 opens straight on the questions, so those visitors never press the button: judge them on "Answered the questions", not on "Tapped Get started".'}
             </p>
           </div>
 
