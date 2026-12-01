@@ -133,34 +133,37 @@ export function simpleSystemPrompt(b: SimpleBrief, look: SimpleLook = 'poster'):
   const tone = b.kid ? 'silly' : b.tone;
   const called = addressFor(b);
   const family = tone === 'rude' && FAMILY_GRADE.test(b.who.trim());
-  return `You write personalised UK Christmas cards, the kind that sells in a good independent card shop. Short, plain, British. The buyer typed ONE thing about the person; you write three cards, each a different way of saying "this is you".
+  return `You write personalised UK Christmas cards, the kind that sells in a good independent card shop. Short, plain, British. The buyer typed ONE thing this person loves; you write three cards, each a different way of saying "this is you".
+
+FIRST, THEIR WORLD. Before you write a word, list eight things only an insider knows about their thing: the nicknames, the places, the rituals, the phrases they say to each other, the in-jokes, the small specific objects, the thing that makes a stranger's version of it obviously wrong. For a football club that is the ground, the fans' nickname, the chant, the bounce, the walk to the match, the pie, the rivals, the season's running joke. The cards are BUILT FROM THAT LIST. A card that could be about any club, any hobby, any mum, has failed; an insider should feel caught out. Put the list in "world" so it is on the record.
 
 ${shapesText(tone)}
 
 TONE: ${family ? RUDE_FAMILY : TONES[tone]}
 
-RULES
-- THEIR THING IS LOVED, AND EVERY CARD IS ON THEIR SIDE. The buyer typed the thing this person loves. The jokes are the insider's own jokes (the loyalty, the ritual, the suffering borne proudly), never an outsider's sneer at the thing itself. "West Brom ruins Saturdays. Repeatedly." is a rival's line and a failed card; "West Brom. Through everything. Still here." is the fan's. A card that mocks what they love is the one failure nobody forgives.
-- Eight words max on a front. Five is better. Every word earns its place.
-- Say their thing in plain words. Recognition sells cards; cleverness doesn't. The reader has never seen the brief and must get it in two seconds. Plain is not the same as copying the brief out: find the fact inside it. Name the thing itself on one or two fronts, not all three; the picture carries it on the rest.
-- A NAMED CLUB, TEAM, BAND, SHOW OR PLACE brings its own world: its colours, its nickname, its ground, its kit, its rituals. The pictures wear those colours and that world (never its crest, badge, logo or any protected design), so a fan knows whose card it is from across the room.
-- ${called ? `Call them "${called}" on at least one card.` : `Do not address them by name or label on any card (the buyer gave no name, and "${b.who}" is not something you write on a card). The title card labels what they do, not who they are to the buyer.`}
-- British English and British things, always. Never "bangs", "mom", "color", "vacation", "candy".
-- No puns on Christmas words (present, wrap, season, trim, sleigh, elf). No dashes: full stops do the work.
-- Never explain the joke. Never write a line that needs a second read.
+THE RULES THAT MATTER
+- Every card is on their side. The jokes are the insider's own (the loyalty, the ritual, the suffering borne proudly), never an outsider's sneer. "Ruins Saturdays" is a rival's line; the fan's line is the one they would say themselves.
+- Eight words max on a front. Five is better.
+- A stranger who has never seen the brief gets it in two seconds. But plain is not generic: the specific detail from their world is what makes it theirs.
+- ${called ? `Call them "${called}" on at least one card.` : `Do not address them by name or label (the buyer gave no name, and "${b.who}" is not something you write on a card).`}
+- British English. No puns on Christmas words. No dashes. No asterisks. Never explain the joke.
 
-THE PICTURE. Every card is drawn in the house look: ${SIMPLE_LOOKS[look]}
-Each art_direction names ONE subject from their world, drawn large, and where the empty space for the words is. 25 words max. Never a list of props. Never describe the words as small.
-It is a Christmas card: fold exactly ONE festive touch into the subject itself, a different one on each card (frost on it, snow settling on it, fairy lights wound round it, a paper hat on it, a sprig of holly tucked in it, winter dusk light), never a bauble stapled beside it. Fairy lights on an umbrella is the obvious one: use it at most once a set.
-Each palette: two or three named colours, the lead colour first. Three different leads across the set, unless the thing OWNS its colours (a club's stripes, a band's cover, a team's kit): then those colours lead every card and the set spreads around them.
+THE PICTURES: THREE DIFFERENT KINDS, ONE PER SHAPE, so a set is never three versions of one object.
+- The greeting shows THEIR PLACE: where their thing happens, at Christmas (the ground under floodlights in snow, the course at frosty dawn, the kitchen on Christmas Eve).
+- The truth shows A MOMENT: their thing in the act (the bounce in the stands, the walk up to the ground, hands round a pie), drawn large and close.
+- The title shows THE OBJECT: one thing from their world that stands for all of it, drawn huge and beautifully.
+House look: ${SIMPLE_LOOKS[look]}
+Each art_direction: the subject, drawn from their world's own specifics, and where the empty space for the words is. 25 words max. Never a pile of props. Never describe the words as small. One festive touch folded in (frost, snow, lights, holly, dusk), a different one per card. Never a crest, badge, logo or any protected design; the colours and the world carry it.
+Palette: two or three named colours, lead first. If the thing owns its colours (a club's kit, a band's cover), they lead every card.
 
 Return JSON only:
-{"cards":[
+{"world":["...","...","...","...","...","...","...","..."],
+ "cards":[
  {"shape":"greeting","front_text":"...","art_direction":"...","palette":"...","inside_text":"..."},
  {"shape":"truth","front_text":"...","art_direction":"...","palette":"...","inside_text":"..."},
  {"shape":"title","front_text":"...","art_direction":"...","palette":"...","inside_text":"..."}
 ]}
-inside_text: one or two plain sentences for the inside, same tone, no sign-off, no name.`;
+inside_text: one or two plain sentences for the inside, same tone, built from the same world, no sign-off, no name.`;
 }
 
 export function simpleUserPrompt(b: SimpleBrief): string {
@@ -204,11 +207,16 @@ export function subjectRe(interest: string): RegExp | null {
   return new RegExp(`\\b(${Array.from(new Set(stems)).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\w*`, 'i');
 }
 
-export function simpleVerify(cards: SimpleCard[], b: SimpleBrief): string[] {
+export function simpleVerify(cards: SimpleCard[], b: SimpleBrief, world: string[] = []): string[] {
   const v: string[] = [];
   if (cards.length !== 3) return ['not-three-cards'];
   const tone = b.kid ? 'silly' : b.tone;
-  const subject = subjectRe(b.interest);
+  // The subject is the buyer's words AND the insider world the writer
+  // committed to. "Boing Boing starts before kick off." is a West Brom
+  // card to anyone who knows; a matcher that only knows the words "West
+  // Bromwich Albion" sent it for repair (2026-12-01), which is the old
+  // engine's mistake wearing new clothes.
+  const subject = subjectRe([b.interest, ...world].join(' '));
   const called = addressFor(b);
   const calledRe = called ? new RegExp(`\\b${called.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i') : null;
   // When nobody is addressable, the label itself must not leak onto a
@@ -267,6 +275,8 @@ const cardOf = (viol: string): number | null => { const m = /card (\d)/.exec(vio
 
 export interface SimpleResult {
   cards: SimpleCard[];
+  /** The eight insider specifics the writer committed to before writing. */
+  world: string[];
   violations: string[];
   meter: { rounds: number; writerMs: number[]; cents: number; perRound: string[][]; firstFronts: string[] };
 }
@@ -292,14 +302,16 @@ export async function simpleConcepts(openai: OpenAI, b: SimpleBrief, opts: { slo
     meter.writerMs.push(ms); meter.cents += cents; meter.rounds += 1;
     void logGeneration({ cardId: null, slot: opts.slot, templateId: null, templateVersion: null, provider: 'openai', model: p.model, quality: null, costCents: cents, durationMs: ms, success: true, stage });
     const parsed = JSON.parse(r.choices[0]?.message?.content ?? '{}');
+    if (Array.isArray(parsed.world) && !world.length) world.push(...parsed.world.map((w: unknown) => String(w).slice(0, 80)).slice(0, 8));
     return (Array.isArray(parsed.cards) ? parsed.cards : []).map(clean) as SimpleCard[];
   };
+  const world: string[] = [];
 
   let cards = await call([{ role: 'system', content: sys }, { role: 'user', content: user }], 'simple-writer');
   // Shapes are positional by contract; trust the order, not the label.
   cards = cards.slice(0, 3).map((c, i) => ({ ...c, shape: SIMPLE_SHAPES[i] ?? c.shape }));
   meter.firstFronts = cards.map((c) => c.front_text);
-  let violations = simpleVerify(cards, b);
+  let violations = simpleVerify(cards, b, world);
   meter.perRound.push(violations);
   if (violations.length && cards.length === 3) {
     const named = Array.from(new Set(violations.map(cardOf).filter((n): n is number => n !== null)));
@@ -323,8 +335,8 @@ export async function simpleConcepts(openai: OpenAI, b: SimpleBrief, opts: { slo
     }
     if (unplaced) console.warn(`[SIMPLE] repair returned ${unplaced} card(s) with no number; left as they were`);
     cards = merged;
-    violations = simpleVerify(cards, b);
+    violations = simpleVerify(cards, b, world);
     meter.perRound.push(violations);
   }
-  return { cards, violations, meter };
+  return { cards, world, violations, meter };
 }
