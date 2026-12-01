@@ -1,0 +1,227 @@
+// server/routes/make-simple.ts — THE SIMPLE PIPELINE (2026-12-01).
+//
+// Aidan, after four live sets were drawn and judged as pictures: "ATM
+// it's trying to be too clever and it fails on the live site... I need
+// 3 cards that go yes yes yes." The v2 engine deals seven dimensions per
+// slot (angle, format, length, presence, territory, tone, rude engine),
+// prompts in ~3,000 words of warnings, and polices twenty floors with a
+// substring matcher. Its best card on the sheet was its least clever one.
+//
+// This pipeline is the opposite bet: cards sell on RECOGNITION, not wit.
+// One look, three fixed shapes, four tones, six rules. The model does all
+// the creative work inside a frame that never moves, which is where the
+// set-to-set consistency comes from. Lab-only until the comparison sheet
+// says otherwise (pipeline: 'simple' on the concepts call).
+//
+//   THE GREETING  Merry Christmas and their thing, in one breath.
+//   THE TRUTH     One fact about them and their thing, stated flat.
+//   THE TITLE     Them as a label. Who they are in three to five words.
+//
+// Tone changes the words inside the shapes, never the shapes.
+
+import type OpenAI from 'openai';
+import { stripAiDash } from '@shared/no-dash';
+import { helperParams } from './admin-card-lab';
+import { logGeneration } from '../prompts/generation-log';
+import { chatUsageCents } from '../prompts/llm-cost';
+
+export type SimpleTone = 'funny' | 'rude' | 'lovely' | 'quirky' | 'silly';
+export const SIMPLE_SHAPES = ['greeting', 'truth', 'title'] as const;
+export type SimpleShape = (typeof SIMPLE_SHAPES)[number];
+
+export interface SimpleBrief {
+  who: string;            // "Dad", "Friend", "Best mate"
+  gender?: 'him' | 'her' | 'unspecified';
+  interest: string;       // the one thing they typed
+  dislikes?: string;
+  frontWord?: string;     // "Dad" or a name, if they chose one for the front
+  tone: SimpleTone;
+  kid: boolean;           // under 12 → silly, whatever was chosen
+}
+
+export interface SimpleCard {
+  shape: SimpleShape;
+  front_text: string;
+  art_direction: string;
+  palette: string;
+  inside_text: string;
+}
+
+/** The house look. Fixed here, not chosen per set, so every set on the
+ *  site reads as one shop's range. The writer chooses the SUBJECT and the
+ *  PALETTE; the medium and the type are ours. */
+export const SIMPLE_LOOK = 'Flat, modern, clean illustration: bold simple shapes, confident colour, ONE subject drawn large on a clean ground, real empty space kept for the words. Contemporary and printed this year, never antique, never photoreal, never a pile of props.';
+export const SIMPLE_TYPEFACE = 'a bold, clean, modern geometric sans, set BIG and stacked into two or three lines, the words as large as the picture allows and readable from across a room';
+
+const TONES: Record<SimpleTone, string> = {
+  funny: 'FUNNY. The laugh is the product. Observe them and their thing and report it straight: the habit, the ritual, the thing everyone who knows them knows. Deadpan means flat and literal, not clever. No swearing of any grade.',
+  rude: 'RUDE. Mate to mate, affectionate abuse. Swear properly and PRINT THE WORD IN FULL: fucking, shit, bollocks, bastard, arse, bloody. Never asterisks, never hints, never "f-word". At least two of the three cards carry a real swear. Rude is the voice, not just the word: the line should still sting with the swear taken out.',
+  lovely: 'LOVELY. Make them feel loved, through their thing. Specific beats gushing: the real detail that proves you have noticed them. No jokes at their expense, no swearing. Warm, plain, sincere, never soppy.',
+  quirky: 'QUIRKY. The world is slightly off. Objects have opinions, the weather takes it personally, odd specifics said with a completely straight face. Small and strange, never slapstick, never Santa. Adult, dry, offbeat. No swearing.',
+  silly: 'SILLY. Daft and big-hearted, for a child: Santa, elves and reindeer doing THEIR thing, played straight with wonder. Simple words a child can read aloud. No swearing, nothing sarcastic, nothing knowing.',
+};
+
+const SHAPES_TEXT = `THE THREE CARDS, always in this order:
+1. THE GREETING. "Merry Christmas" and their thing, in one breath. Example: "Merry Christmas, Dad. Course is open. Probably."
+2. THE TRUTH. One fact about them and their thing, stated flat. Example: "Checks the forecast. Goes anyway."
+3. THE TITLE. Them as a label: who they are in three to five words, full stops between. Example: "Dad. Golfer. Part-time meteorologist."`;
+
+export function simpleSystemPrompt(b: SimpleBrief): string {
+  const tone = b.kid ? 'silly' : b.tone;
+  const called = b.frontWord?.trim() || b.who;
+  return `You write personalised UK Christmas cards, the kind that sells in a good independent card shop. Short, plain, British. The buyer typed ONE thing about the person; you write three cards, each a different way of saying "this is you".
+
+${SHAPES_TEXT}
+
+TONE: ${TONES[tone]}
+
+RULES
+- Eight words max on a front. Five is better. Every word earns its place.
+- Say their thing in plain words on every card. Recognition sells cards; cleverness doesn't. The reader has never seen the brief and must get it in two seconds.
+- Call them "${called}" on at least one card.
+- British English and British things, always. Never "bangs", "mom", "color", "vacation", "candy".
+- No puns on Christmas words (present, wrap, season, trim, sleigh, elf). No dashes: full stops do the work.
+- Never explain the joke. Never write a line that needs a second read.
+
+THE PICTURE. Every card is drawn in the house look: ${SIMPLE_LOOK}
+Each art_direction names ONE subject from their world, drawn large, and where the empty space for the words is. 25 words max. Never a list of props. Never describe the words as small.
+Each palette: two or three named colours, the lead colour first. Three different leads across the set.
+
+Return JSON only:
+{"cards":[
+ {"shape":"greeting","front_text":"...","art_direction":"...","palette":"...","inside_text":"..."},
+ {"shape":"truth","front_text":"...","art_direction":"...","palette":"...","inside_text":"..."},
+ {"shape":"title","front_text":"...","art_direction":"...","palette":"...","inside_text":"..."}
+]}
+inside_text: one or two plain sentences for the inside, same tone, no sign-off, no name.`;
+}
+
+export function simpleUserPrompt(b: SimpleBrief): string {
+  const g = b.gender === 'him' ? 'him' : b.gender === 'her' ? 'her' : 'them';
+  return [
+    `Who it's for: ${b.who} (${g}).`,
+    b.frontWord ? `What to call them on the front: ${b.frontWord}.` : '',
+    `Their thing, in the buyer's own words: "${b.interest}".`,
+    b.dislikes ? `Something they can't stand: "${b.dislikes}".` : '',
+    `Occasion: Christmas.`,
+  ].filter(Boolean).join('\n');
+}
+
+// ── THE REFEREE ────────────────────────────────────────────────────────
+// Six checks a person could do in a blink. Each names the card so the
+// repair round rewrites only that one and leaves good lines alone.
+
+const SWEAR = /\b(fuck\w*|shit\w*|bollocks?|bastards?|arse\w*|bloody|twats?|pricks?|wank\w*|bugger\w*|sod(ding)?|cunt\w*|bitch\w*)\b/i;
+const MASKED = /\*{2,}|\bf-?word\b|\bs-?word\b|\beff(ing)?\b/i;
+const AMERICAN = /\b(bangs|mom|mommy|color|colors|favorite|vacation|candy|sidewalk|gotten|diaper|cookies)\b/i;
+const XMAS_PUN = /\bpresence\b|present tense|\bseasoned\b|trim and proper|serve the season|\bwrapped up\b|\bsleigh(ed|ing)? it\b|\belfie\b|yule be|\bfir real\b|\btreat yo/i;
+const FILLER = /^(the|and|for|with|her|his|their|our|your|you|she|him|them|they|all|any|some|loves?|likes?|into|about|from|that|this|really|very|big|bit|lot|lots|of|when|even|not|too|also|just|always|never|instead|people|someone|everyone)$/i;
+
+/** Stem the buyer's words so "walking" matches walk, walks, walker,
+ *  walked, and match on WORD boundaries so "not" can't hide inside
+ *  "noticeboard". This is the fix for the v2 matcher's two failures. */
+export function subjectRe(interest: string): RegExp | null {
+  const stems = (interest.toLowerCase().match(/[a-z']+/g) ?? [])
+    .filter((w) => w.length >= 3 && !FILLER.test(w))
+    .map((w) => w.replace(/(ing|ers?|ed|es|s|ies)$/, (m) => (w.length - m.length >= 3 ? '' : m)))
+    .filter((s) => s.length >= 3);
+  if (!stems.length) return null;
+  return new RegExp(`\\b(${Array.from(new Set(stems)).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\w*`, 'i');
+}
+
+export function simpleVerify(cards: SimpleCard[], b: SimpleBrief): string[] {
+  const v: string[] = [];
+  if (cards.length !== 3) return ['not-three-cards'];
+  const tone = b.kid ? 'silly' : b.tone;
+  const subject = subjectRe(b.interest);
+  const called = (b.frontWord?.trim() || b.who).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const calledRe = new RegExp(`\\b${called}\\b`, 'i');
+  let sweary = 0;
+  cards.forEach((c, i) => {
+    const n = i + 1;
+    const front = String(c.front_text ?? '').trim();
+    const words = front.split(/\s+/).filter(Boolean).length;
+    if (words > 8) v.push(`length: card ${n} has ${words} words; eight is the maximum, five is better`);
+    if (i === 0 && !/merry christmas/i.test(front)) v.push(`shape: card 1 is THE GREETING and must say "Merry Christmas"`);
+    if (subject && !subject.test(front) && !subject.test(String(c.art_direction ?? ''))) {
+      v.push(`subject: card ${n} never says or draws "${b.interest}" in plain words; say the thing`);
+    }
+    if (MASKED.test(front)) v.push(`masked: card ${n} hides a swear behind asterisks; print the word or write the line without it`);
+    if (tone !== 'rude' && SWEAR.test(front)) v.push(`swear: card ${n} swears and this tone doesn't; take it out`);
+    if (tone === 'rude' && SWEAR.test(front)) sweary += 1;
+    if (AMERICAN.test(front) || AMERICAN.test(String(c.inside_text ?? ''))) v.push(`british: card ${n} uses an American word; British English only`);
+    if (XMAS_PUN.test(front)) v.push(`pun: card ${n} puns on a Christmas word; those are the cracker shelf`);
+    if (/[—–]/.test(front)) v.push(`dash: card ${n} uses a dash; full stops do the work`);
+    if (/\bsmall\b|\btiny\b|\bcaption\b/i.test(String(c.art_direction ?? ''))) v.push(`type: card ${n}'s art direction shrinks the words; they are set big on every card`);
+    if (String(c.art_direction ?? '').split(/\s+/).length > 32) v.push(`picture: card ${n}'s art direction is a list; one subject, 25 words`);
+  });
+  if (tone === 'rude' && sweary < 2) v.push(`rude: only ${sweary} of three fronts carry a real swear, printed in full; at least two must`);
+  if (!cards.some((c) => calledRe.test(String(c.front_text ?? '')))) v.push(`name: no front calls them "${b.frontWord?.trim() || b.who}"; one must`);
+  return v;
+}
+
+const cardOf = (viol: string): number | null => { const m = /card (\d)/.exec(viol); return m ? Number(m[1]) - 1 : null; };
+
+export interface SimpleResult {
+  cards: SimpleCard[];
+  violations: string[];
+  meter: { rounds: number; writerMs: number[]; cents: number; perRound: string[][]; firstFronts: string[] };
+}
+
+/** Write a set. One repair round at most, aimed at the cards named. */
+export async function simpleConcepts(openai: OpenAI, b: SimpleBrief, opts: { slot: string; signal?: AbortSignal; timeoutMs?: number }): Promise<SimpleResult> {
+  const sys = simpleSystemPrompt(b);
+  const user = simpleUserPrompt(b);
+  const p = helperParams(900, 0.9);
+  const meter: SimpleResult['meter'] = { rounds: 0, writerMs: [], cents: 0, perRound: [], firstFronts: [] };
+  const clean = (c: any): SimpleCard => ({
+    shape: SIMPLE_SHAPES.includes(c?.shape) ? c.shape : 'truth',
+    front_text: stripAiDash(String(c?.front_text ?? '')).trim(),
+    art_direction: String(c?.art_direction ?? '').trim(),
+    palette: String(c?.palette ?? '').trim(),
+    inside_text: stripAiDash(String(c?.inside_text ?? '')).trim(),
+  });
+  const call = async (messages: OpenAI.ChatCompletionMessageParam[], stage: string) => {
+    const t0 = Date.now();
+    const r = await openai.chat.completions.create({ ...p, messages, response_format: { type: 'json_object' } }, { signal: opts.signal, timeout: opts.timeoutMs ?? 60_000 });
+    const ms = Date.now() - t0;
+    const cents = chatUsageCents(p.model, r.usage);
+    meter.writerMs.push(ms); meter.cents += cents; meter.rounds += 1;
+    void logGeneration({ cardId: null, slot: opts.slot, templateId: null, templateVersion: null, provider: 'openai', model: p.model, quality: null, costCents: cents, durationMs: ms, success: true, stage });
+    const parsed = JSON.parse(r.choices[0]?.message?.content ?? '{}');
+    return (Array.isArray(parsed.cards) ? parsed.cards : []).map(clean) as SimpleCard[];
+  };
+
+  let cards = await call([{ role: 'system', content: sys }, { role: 'user', content: user }], 'simple-writer');
+  // Shapes are positional by contract; trust the order, not the label.
+  cards = cards.slice(0, 3).map((c, i) => ({ ...c, shape: SIMPLE_SHAPES[i] ?? c.shape }));
+  meter.firstFronts = cards.map((c) => c.front_text);
+  let violations = simpleVerify(cards, b);
+  meter.perRound.push(violations);
+  if (violations.length && cards.length === 3) {
+    const named = Array.from(new Set(violations.map(cardOf).filter((n): n is number => n !== null)));
+    const open = violations.filter((x) => cardOf(x) === null);
+    // An open note (the set as a whole: not rude enough, nobody named)
+    // is fixed inside whichever card the writer chooses; a named note
+    // rewrites that card only. Good lines are never touched.
+    const ask = `These cards broke the rules:\n${violations.map((x) => '- ' + x).join('\n')}\n\n${named.length ? `Rewrite ONLY card ${named.map((n) => n + 1).join(' and card ')}, keeping its shape.` : ''}${open.length ? ` ${named.length ? 'For a note that names no card, fix it inside a card you are already rewriting if you can, otherwise' : 'For these, '}change the ONE card that fixes it most naturally.` : ''}\nReturn JSON {"cards":[...]} holding ONLY the cards you rewrote, each with every field as before plus "card": its number (1, 2 or 3).`;
+    const fixed = await call([
+      { role: 'system', content: sys }, { role: 'user', content: user },
+      { role: 'assistant', content: JSON.stringify({ cards }) },
+      { role: 'user', content: ask },
+    ], 'simple-repair');
+    const raw = (fixed as Array<SimpleCard & { card?: number }>);
+    const merged = cards.map((c) => ({ ...c }));
+    let unplaced = 0;
+    for (const f of raw) {
+      const idx = typeof (f as any).card === 'number' ? (f as any).card - 1 : (named.length === 1 ? named[0] : null);
+      if (idx !== null && idx >= 0 && idx < 3) merged[idx] = { ...f, shape: SIMPLE_SHAPES[idx] };
+      else unplaced += 1;
+    }
+    if (unplaced) console.warn(`[SIMPLE] repair returned ${unplaced} card(s) with no number; left as they were`);
+    cards = merged;
+    violations = simpleVerify(cards, b);
+    meter.perRound.push(violations);
+  }
+  return { cards, violations, meter };
+}

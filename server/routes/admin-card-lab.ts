@@ -55,6 +55,7 @@ import { logGeneration } from '../prompts/generation-log';
 import { llmCostCents, chatUsageCents } from '../prompts/llm-cost';
 import { assessCameoRender } from '../photos/analyze';
 import { logMakeSet } from '../make-insights';
+import { simpleConcepts, SIMPLE_LOOK, SIMPLE_TYPEFACE, type SimpleBrief, type SimpleTone } from './make-simple';
 
 /** The model every door draws with in production. The three-card route
  *  does NOT read `prompt_active` (that table drives the photo director's
@@ -870,7 +871,11 @@ export const conceptsSchema = z.object({
    *  prompt with the HOME REGISTER (flat/graphic/bold, licensed
    *  departures) -> code referee. 'open' = same but no visual register.
    *  Sympathy and other humour-off occasions always take classic. */
-  pipeline: z.enum(['classic', 'celebrait', 'open']).default('classic'),
+  pipeline: z.enum(['classic', 'celebrait', 'open', 'simple']).default('classic'),
+  /** THE SIMPLE PIPELINE's tone (2026-12-01, lab-only): four tones the
+   *  buyer would name, not the engine's. Defaults from `tone` so the
+   *  existing chips still work (warm → lovely, cheeky → quirky). */
+  simpleTone: z.enum(['funny', 'rude', 'lovely', 'quirky']).optional(),
   /** ⚠️ CROSS-RUN MEMORY IS A RACK-BUILDING TOOL, NOT A CUSTOMER ONE
    *  (Aidan 2026-08-19: "Why are we excluding when these are for new
    *  users essentially"). The studio excludes lines and motifs used in
@@ -3123,6 +3128,45 @@ export function registerAdminCardLabRoutes(app: Express): void {
       briefLines.push(
         `⚠️ ALREADY USED — every one of these has been generated before, for this subject or another one. They are OFF LIMITS, and so is any near-variant. Note especially any STOCK PUN in the list: a pun that works for one watery subject works for all of them, which is exactly how the same joke keeps reappearing. If your line rhymes with anything here, find a different corner of the world:\n${alreadyUsed.map((l) => `  · ${l}`).join('\n')}`,
       );
+    }
+
+    // ── THE SIMPLE PIPELINE (2026-12-01, lab-only) ────────────────
+    // One look, three fixed shapes, four tones, six rules. See
+    // make-simple.ts for why. Same response shape as v2 so the lab, the
+    // maker page and /admin/maker read it without knowing.
+    if (body.pipeline === 'simple' && !serious) {
+      const setId = Math.random().toString(36).slice(2, 8);
+      const setT0 = Date.now();
+      const kid = statedAgeValue !== null && statedAgeValue < 12;
+      const simpleTone: SimpleTone = body.simpleTone
+        ?? (body.tone === 'warm' ? 'lovely' : body.tone === 'cheeky' ? 'quirky' : body.tone === 'rude' ? 'rude' : 'funny');
+      const brief: SimpleBrief = { who: body.who, gender: body.gender, interest: interestText || 'Christmas', dislikes: body.dislikes?.trim() || undefined,
+        frontWord: body.frontWord?.trim() || undefined, tone: simpleTone, kid };
+      try {
+        const out = await simpleConcepts(openai, brief, { slot: ledgerSlot(), signal: gone.signal, timeoutMs: WRITER_TIMEOUT_MS });
+        const totalMs = Date.now() - setT0;
+        const concepts = out.cards.map((c) => ({
+          angle: c.shape, format: 'hero', front_text: c.front_text, inside_text: c.inside_text,
+          // The house look rides in front of every art direction so the
+          // renderer draws the set as one range, whatever the writer chose.
+          art_direction: `${SIMPLE_LOOK} ${c.art_direction}`,
+          palette: c.palette, typeface: SIMPLE_TYPEFACE, tone: kid ? 'silly' : simpleTone,
+          deal: { shape: c.shape, tone: kid ? 'silly' : simpleTone, pipeline: 'simple' },
+        }));
+        console.log(`[SIMPLE] set ${setId} ${totalMs}ms rounds=${out.meter.rounds} cents=${out.meter.cents.toFixed(2)} flags=${out.violations.length}`);
+        if (req.originalUrl.startsWith('/api/make/')) logMakeSet({
+          setId, occasion: body.occasion, tone: `${kid ? 'silly' : simpleTone} (simple)`, recipient: body.who, interest: interestText, dislike: body.dislikes,
+          fronts: concepts.map((c) => ({ front_text: c.front_text, art_direction: c.art_direction, tone: c.tone })),
+          flagged: out.violations, costCents: out.meter.cents,
+        });
+        return res.json({ concepts, notes: [], archetype: null, territories: [], violations: out.violations, compMode: 'simple',
+          meter: { setId, rounds: out.meter.rounds, totalMs, archetypeMs: 0, writerMs: out.meter.writerMs, senseMs: [], cents: Math.round(out.meter.cents * 100) / 100,
+            perRound: out.meter.perRound, repairMode: 'card', firstFronts: out.meter.firstFronts, flagged: [], flaggedOpen: false, repaired: [] } });
+      } catch (err) {
+        if (gone.signal.aborted) { console.warn(`[SIMPLE] set ${setId} cancelled: the page had gone`); return; }
+        console.error(`[SIMPLE] set ${setId} FAILED after ${Date.now() - setT0}ms:`, err);
+        return res.status(502).json({ message: 'That one didn’t come together — give it another go', code: 'server' });
+      }
     }
 
     // ── V2 PIPELINE ───────────────────────────────────────────────
