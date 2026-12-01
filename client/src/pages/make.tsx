@@ -452,6 +452,11 @@ export default function MakePage() {
       // its set, so /admin/maker can show the three cards a set produced
       // whether or not anyone picked one (Aidan 2026-12-01: "How do we
       // see the cards generated??").
+      // characters: 'objects' — NO PEOPLE ON THE CARDS (Aidan 2026-12-01,
+      // "ppl not allowed", reaffirming the standing rule). A drawn stranger
+      // standing in for the recipient is the wrong card; the only person
+      // who belongs on it is the real one, added at the photo step after
+      // the pick. The writer's art directions are told the same.
       const rj = await makePost('render', { front_text: c.front_text, art_direction: c.art_direction, palette: c.palette, typeface: c.typeface, format: c.format ?? 'hero', characters: 'objects', freeStyle: true, setId: c.setId, slot: i + 1, ...textCheckFor(c, c.front_text) });
       setCells((prev) => prev.map((x, j) => (j === i ? { ...x, imageUrl: rj.imageUrl, error: undefined, code: undefined, textFailed: rj.textCheck === 'failed' } : x)));
       setLanded((n) => n + 1);

@@ -150,7 +150,8 @@ THE RULES THAT MATTER
 
 THE PICTURES: THREE DIFFERENT KINDS, ONE PER SHAPE, so a set is never three versions of one object.
 - The greeting shows THEIR PLACE: where their thing happens, at Christmas (the ground under floodlights in snow, the course at frosty dawn, the kitchen on Christmas Eve).
-- The truth shows A MOMENT: their thing in the act (the bounce in the stands, the walk up to the ground, hands round a pie), drawn large and close.
+- The truth shows A MOMENT: their thing in the act, with NOBODY IN IT. The boots mid-stride in the puddle, the scarf flung in the air, the pie steaming on the stand's wall, the pencil on the half-done grid, the trainers at the finish line. Action without an actor.
+⚠️ NO PEOPLE ON ANY CARD. No figures, no faces, no hands, no silhouettes, no crowds, no one from behind. A drawn stranger standing in for this person is the wrong card; the buyer adds their real photo after choosing, and that is the only person who belongs on it. Animals are fine. The Christmas cast (Santa, elves, reindeer) only on the silly tone, and drawn as folk characters.
 - The title shows THE OBJECT: one thing from their world that stands for all of it, drawn huge and beautifully.
 House look: ${SIMPLE_LOOKS[look]}
 Each art_direction: the subject, drawn from their world's own specifics, and where the empty space for the words is. 25 words max. Never a pile of props. Never describe the words as small. One festive touch folded in (frost, snow, lights, holly, dusk), a different one per card.
@@ -184,6 +185,11 @@ export function simpleUserPrompt(b: SimpleBrief): string {
 // repair round rewrites only that one and leaves good lines alone.
 
 const SWEAR = /\b(fuck\w*|shit\w*|bollocks?|bastards?|arse\w*|bloody|twats?|pricks?|wank\w*|bugger\w*|sod(ding)?|cunt\w*|bitch\w*)\b/i;
+/** No people on the cards (Aidan 2026-12-01, "ppl not allowed"): the
+ *  renderer is told still-life only, and the art direction must not ask
+ *  for anyone either, or the picture model follows the words. Hands
+ *  count. Animals don't. */
+const PEOPLE = /\b(people|person|man|woman|boy|girl|child|children|kid|kids|fans?|crowd|runner|golfer|walker|figure|figures|someone|somebody|hands?|fingers|face|faces|arms?|silhouettes?|mum|dad|nan|grandad|grandma|he|she|him|her|his)\b/i;
 const STRONG = /\b(fuck\w*|shit\w*|bastards?|twats?|pricks?|wank\w*|cunt\w*|bitch\w*)\b/i;
 /** An outsider's verdict on the thing they love. First live customer
  *  (Brother, quirky, "West Bromwich Albion FC", 2026-12-01) got "West
@@ -258,6 +264,7 @@ export function simpleVerify(cards: SimpleCard[], b: SimpleBrief, world: string[
     if (XMAS_PUN.test(front)) v.push(`pun: card ${n} puns on a Christmas word; those are the cracker shelf`);
     if (/[—–]/.test(front)) v.push(`dash: card ${n} uses a dash; full stops do the work`);
     if (/\bsmall\b|\btiny\b|\bcaption\b/i.test(String(c.art_direction ?? ''))) v.push(`type: card ${n}'s art direction shrinks the words; they are set big on every card`);
+    if (tone !== 'silly' && PEOPLE.test(String(c.art_direction ?? ''))) v.push(`people: card ${n}'s picture has a person in it; nobody is drawn on these cards. Show the thing in the act with no one there`);
     if (String(c.art_direction ?? '').split(/\s+/).length > 32) v.push(`picture: card ${n}'s art direction is a list; one subject, 25 words`);
     if (!FESTIVE.test(String(c.art_direction ?? ''))) v.push(`christmas: card ${n}'s picture has no festive touch; fold one into the subject (frost, snow, lights, a paper hat)`);
     if (labelRe && labelRe.test(front)) v.push(`label: card ${n} writes "${b.who}" on the front; nobody writes that on a card. Address nobody, label what they do`);
