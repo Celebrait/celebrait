@@ -81,11 +81,11 @@ export const FAMILY_GRADE = /^(mum|mam|mom|dad|nan|nanny|nana|gran|grandma|grand
 const RUDE_FAMILY = 'RUDE, FOR A PARENT OR GRANDPARENT. Cheeky and affectionate, swearing in printed British milds only: bloody, bollocks, sod, arse, bugger, damn. Never fucking, shit, bastard, twat, or any word aimed AT them. At least two of the three cards carry a mild swear, printed in full, never asterisks. Rude is the voice: "Baking. No recipe. Bloody perfect anyway." is the register.';
 
 const TONES: Record<SimpleTone, string> = {
-  funny: 'FUNNY. The laugh is the product. Observe them and their thing and report it straight: the habit, the ritual, the thing everyone who knows them knows. Deadpan means flat and literal, not clever. No swearing of any grade.',
-  rude: 'RUDE. Mate to mate, affectionate abuse. Swear properly and PRINT THE WORD IN FULL: fucking, shit, bollocks, bastard, arse, bloody. Never asterisks, never hints, never "f-word". At least two of the three cards carry a real swear. Rude is the voice, not just the word: the line should still sting with the swear taken out.',
-  lovely: 'LOVELY. Make them feel loved, through their thing. This is NOT the funny card with the joke removed: every line is fond, and the fondness is the point. The truth is the thing you would thank them for ("Every walk is better with you in it."); the title is praise ("Dad. Golfer. Best company in any weather."); the greeting is warm ("Merry Christmas to my favourite walking partner."). Specific beats gushing. No teasing, no moaning jokes, no swearing. Warm, plain, sincere, never soppy.',
-  quirky: 'QUIRKY. The world is slightly off. Objects have opinions, the weather takes it personally, odd specifics said with a completely straight face ("Owns four coats. Trusts none of them." / "Blames the wind. The wind denies everything."). Never the line the funny card would write; find the odd angle. The oddness lives in the WORLD around their thing, never in a dig at the thing: quirky is affectionate, and deadpan is not contempt. Small and strange, never slapstick, never Santa. Adult, dry, offbeat. No swearing.',
-  silly: 'SILLY. Daft and big-hearted, for a child: Santa, elves and reindeer doing THEIR thing, played straight with wonder. Simple words a child can read aloud. No swearing, nothing sarcastic, nothing knowing.',
+  funny: 'FUNNY. The laugh is the product. Observe them and their thing and report it: the habit, the ritual, the thing everyone who knows them knows. VOICE: a mate taking the mick, warm and animated, the way you would say it across a table. Full sentences are welcome ("Four hours of golf and five of weather chat.") and so is the odd exclamation. Not everything is a clipped three-beat stack; deadpan is quirky\'s voice, not yours. No swearing of any grade.',
+  rude: 'RUDE. Mate to mate, affectionate abuse. Swear properly and PRINT THE WORD IN FULL: fucking, shit, bollocks, bastard, arse, bloody. Never asterisks, never hints, never "f-word". At least two of the three cards carry a real swear. VOICE: pub energy, the thing you\'d shout across the bar; full sentences, exclamation marks, direct address ("You absolute..."). Rude is the voice, not just the word: the line should still sting with the swear taken out.',
+  lovely: 'LOVELY. Make them feel loved, through their thing. This is NOT the funny card with the joke removed: every line is fond, and the fondness is the point. VOICE: warm whole sentences with "you" in them, never clipped fragments ("Every walk is better with you in it." not "Walker. Loved. Always."). The truth is the thing you would thank them for; the title is praise ("Dad. Golfer. Best company in any weather."); the greeting is warm ("Merry Christmas to my favourite walking partner."). Specific beats gushing. No teasing, no moaning jokes, no swearing. Warm, plain, sincere, never soppy.',
+  quirky: 'QUIRKY. The world is slightly off. Objects have opinions, the weather takes it personally, odd specifics said with a completely straight face ("Owns four coats. Trusts none of them." / "Blames the wind. The wind denies everything."). VOICE: this is the ONE tone that is deadpan; the dry flat delivery belongs here and nowhere else. Never the line the funny card would write; find the odd angle. The oddness lives in the WORLD around their thing, never in a dig at the thing: quirky is affectionate, and deadpan is not contempt. Small and strange, never slapstick, never Santa. Adult, dry, offbeat. No swearing.',
+  silly: 'SILLY. Daft and big-hearted, for a child: Santa, elves and reindeer doing THEIR thing, played straight with wonder. VOICE: bouncy, exclamation marks welcome, simple words a child can read aloud. No swearing, nothing sarcastic, nothing knowing, nothing deadpan.',
 };
 
 /** The three shapes, with examples in THIS tone. The first version gave
@@ -94,13 +94,13 @@ const TONES: Record<SimpleTone, string> = {
  *  so each tone gets its own. */
 const EXAMPLES: Record<SimpleTone, { greeting: string[]; truth: string[]; title: string[] }> = {
   funny: {
-    greeting: ['Merry Christmas, Dad. Course is open. Probably.', 'Merry Christmas. Boots by the door, just in case.'],
-    truth: ['Checks the forecast. Goes anyway.', 'Four hours of golf. Five of weather chat.'],
+    greeting: ['Merry Christmas, Dad. The course is open, probably.', 'Merry Christmas! Boots by the door, just in case.'],
+    truth: ['Checks the forecast, then goes anyway.', 'Four hours of golf and five of weather chat.'],
     title: ['Dad. Golfer. Part-time meteorologist.', 'Walker. Stubborn. Out in it.'],
   },
   rude: {
-    greeting: ['Merry Christmas. Still fucking walking.', 'Merry Christmas, Dad. Weather\'s bloody awful. Play anyway.'],
-    truth: ['Doesn\'t want to. Walks anyway. Bastard.', 'Four hours of golf. Five hours of moaning.'],
+    greeting: ['Merry Christmas. Still fucking walking!', 'Merry Christmas, Dad. The weather\'s bloody awful, play anyway.'],
+    truth: ['Doesn\'t want to go. Goes anyway. Bastard.', 'You\'ve moaned about the weather for four hours, Dad.'],
     title: ['Dad. Scratch moaner. Bogey golfer.', 'Walker. Stubborn arse. Out in it.'],
   },
   lovely: {
@@ -125,8 +125,8 @@ function shapesText(tone: SimpleTone): string {
   const q = (xs: string[]) => xs.map((x) => `"${x}"`).join(' / ');
   return `THE THREE CARDS, always in this order:
 1. THE GREETING. "Merry Christmas" first, then ONE line with a turn in it, about their thing, in the same breath. Good: ${q(e.greeting)}. Bad, and banned: a list of nouns after the greeting ("Merry Christmas. Walking. Still raining." / "Merry Christmas, Dad. Golf. Raining again."). That is the brief read back, not a card.
-2. THE TRUTH. One fact about them and their thing, stated flat. Something you'd only know if you knew them. Good: ${q(e.truth)}.
-3. THE TITLE. Them as a label: who they are in three to five words, full stops between. Good: ${q(e.title)}.`;
+2. THE TRUTH. One fact about them and their thing, said the way this TONE talks: a real sentence, not a stack of fragments. Something you'd only know if you knew them. Good: ${q(e.truth)}.
+3. THE TITLE. Them as a label: who they are in three to five words, full stops between. Good: ${q(e.title)}. This is the ONLY card in the set written as a stack of fragments; the greeting and the truth each contain at least one real sentence with a verb in it.`;
 }
 
 export function simpleSystemPrompt(b: SimpleBrief, look: SimpleLook = 'poster'): string {
@@ -135,7 +135,9 @@ export function simpleSystemPrompt(b: SimpleBrief, look: SimpleLook = 'poster'):
   const family = tone === 'rude' && FAMILY_GRADE.test(b.who.trim());
   return `You write personalised UK Christmas cards, the kind that sells in a good independent card shop. Short, plain, British. The buyer typed ONE thing this person loves; you write three cards, each a different way of saying "this is you".
 
-FIRST, THEIR WORLD. Before you write a word, list eight things only an insider knows about their thing: the nicknames, the places, the rituals, the phrases they say to each other, the in-jokes, the small specific objects, the thing that makes a stranger's version of it obviously wrong. For a football club that is the ground, the fans' nickname, the chant, the bounce, the walk to the match, the pie, the rivals, the season's running joke. The cards are BUILT FROM THAT LIST. A card that could be about any club, any hobby, any mum, has failed; an insider should feel caught out. Put the list in "world" so it is on the record.
+THE BUYER'S OWN WORDS GO ON THE CARD. They typed "${b.interest}". That is the thing, in their words, and it is the joke they want. At least one front uses their exact word for it, and at least one picture shows exactly that thing, literally: if they typed lycra, a card says lycra and a card shows lycra; if they typed gin and the dog, there is gin and there is the dog. Never translate their word into your own (lycra into "bibs", bingo into "the numbers", gin into "a G&T"). Use their WORD inside a line of your own, written properly ("Lycra weather again."); never paste their whole brief in as a clause ("cycling in lycra continues" is a brief, not a card). Give them what they asked for first; be clever second, if at all.
+
+THEN, THEIR WORLD. List eight things only an insider knows about their thing: the nicknames, the places, the rituals, the phrases they say to each other, the small specific objects. For a football club that is the ground, the fans' nickname, the chant, the pie, the rivals. The cards ADD from that list to what the buyer typed; the list never replaces their word. Put the list in "world" so it is on the record.
 
 ${shapesText(tone)}
 
@@ -144,7 +146,7 @@ TONE: ${family ? RUDE_FAMILY : TONES[tone]}
 THE RULES THAT MATTER
 - Every card is on their side. The jokes are the insider's own (the loyalty, the ritual, the suffering borne proudly), never an outsider's sneer. "Ruins Saturdays" is a rival's line; the fan's line is the one they would say themselves.
 - Eight words max on a front. Five is better.
-- A stranger who has never seen the brief gets it in two seconds. But plain is not generic: the specific detail from their world is what makes it theirs.
+- A stranger who has never seen the brief gets it in two seconds. IF A LINE NEEDS A SECOND READ, IT IS TOO CLEVER: no metaphors, no abstractions, no "the headwind heard", no "returns salted". The test is: would a mate text this? Say the obvious thing well. Specific beats generic, but obvious beats clever every time.
 - ${called ? `Call them "${called}" on at least one card.` : `Do not address them by name or label (the buyer gave no name, and "${b.who}" is not something you write on a card).`}
 - British English. No puns on Christmas words. No dashes. No asterisks. Never explain the joke.
 
@@ -154,7 +156,7 @@ THE PICTURES: THREE DIFFERENT KINDS, ONE PER SHAPE, so a set is never three vers
 ⚠️ NO PEOPLE ON ANY CARD. No figures, no faces, no hands, no silhouettes, no crowds, no one from behind. A drawn stranger standing in for this person is the wrong card; the buyer adds their real photo after choosing, and that is the only person who belongs on it. Animals are fine. The Christmas cast (Santa, elves, reindeer) only on the silly tone, and drawn as folk characters.
 - The title shows THE OBJECT: one thing from their world that stands for all of it, drawn huge and beautifully.
 House look: ${SIMPLE_LOOKS[look]}
-Each art_direction: the subject, drawn from their world's own specifics, and where the empty space for the words is. 25 words max. Never a pile of props. Never describe the words as small. One festive touch folded in (frost, snow, lights, holly, dusk), a different one per card.
+Each art_direction: the subject, drawn from their world's own specifics, and where the empty space for the words is, on a ground that CONTRASTS with the words (never white words over a white helmet). Lycra, kit, a jersey or a uniform is shown on a hanger, a hook, a line or a chair, never on a body. 25 words max. Never a pile of props. Never describe the words as small. One festive touch folded in (frost, snow, lights, holly, dusk), a different one per card.
 A NAMED PET OR BREED is drawn as exactly that breed, named in the art direction every time the animal appears ("a Yorkshire terrier, silky steel-and-tan coat, small clipped face"). A wrong breed is a wrong card, and "a dog" becomes a spaniel.
 A FILM, TV, GAME OR BOOK FRANCHISE: the pictures show THE FAN, never the franchise. The shelf of discs and boxed sets, the homemade costume on a hanger, the themed mug, the popcorn and the dimmed room for the opening minute, the queue outside the cinema in the cold: yes, and three different ones, never a remote twice. The franchise's own vehicles, creatures, characters, costumes, weapons, props or planets: never, not even "in the style of". Those designs belong to someone else and the printer will not print them. The WORDS may still name the fan's rituals and the famous lines everyone knows. Never a crest, badge, logo or any protected design; the colours and the world carry it.
 Palette: two or three named colours, lead first. If the thing owns its colours (a club's kit, a band's cover), they lead every card.
@@ -189,7 +191,7 @@ const SWEAR = /\b(fuck\w*|shit\w*|bollocks?|bastards?|arse\w*|bloody|twats?|pric
  *  renderer is told still-life only, and the art direction must not ask
  *  for anyone either, or the picture model follows the words. Hands
  *  count. Animals don't. */
-const PEOPLE = /\b(people|person|man|woman|boy|girl|child|children|kid|kids|fans?|crowd|runner|golfer|walker|figure|figures|someone|somebody|hands?|fingers|face|faces|arms?|silhouettes?|mum|dad|nan|grandad|grandma|he|she|him|her|his)\b/i;
+const PEOPLE = /\b(people|person|man|woman|boy|girl|child|children|kid|kids|fans?|crowd|runner|golfer|walker|cyclist|rider|driver|player|swimmer|dancer|singer|angler|fisherman|gardener|baker|cook|chef|nurse|knitter|reader|solver|figure|figures|someone|somebody|hands?|fingers|face|faces|arms?|legs?|bod(y|ies)|torso|backside|bottom|from behind|silhouettes?|mum|dad|nan|grandad|grandma|he|she|him|her|his|their)\b/i;
 const STRONG = /\b(fuck\w*|shit\w*|bastards?|twats?|pricks?|wank\w*|cunt\w*|bitch\w*)\b/i;
 /** An outsider's verdict on the thing they love. First live customer
  *  (Brother, quirky, "West Bromwich Albion FC", 2026-12-01) got "West
@@ -270,6 +272,25 @@ export function simpleVerify(cards: SimpleCard[], b: SimpleBrief, world: string[
     if (labelRe && labelRe.test(front)) v.push(`label: card ${n} writes "${b.who}" on the front; nobody writes that on a card. Address nobody, label what they do`);
   });
   if (tone === 'rude' && sweary < 2) v.push(`rude: only ${sweary} of three fronts carry a real swear, printed in full; at least two must`);
+  // ONE VOICE, EVERY SET (Aidan 2026-12-01: "why so deadpan all the time").
+  // The title is the fragment card by design; when the truth is ALSO a
+  // stack of one- and two-word fragments the whole set reads clipped.
+  {
+    const stack = (f: string) => { const frags = f.split(/[.!?]+/).map((x) => x.trim()).filter(Boolean); return frags.length >= 3 && frags.every((x) => x.split(/\s+/).length <= 2); };
+    if (cards[1] && stack(String(cards[1].front_text ?? ''))) v.push(`voice: card 2 is a stack of fragments like the title card; the truth is a real sentence in this tone's voice`);
+  }
+  // THE BUYER'S WORD (Aidan 2026-12-01: "if they ask for lycra give it").
+  // The insider world made the writer prefer its own vocabulary (bibs,
+  // spin) over the word the buyer typed, which is the joke they wanted.
+  // At least one front carries their actual word, stemmed, on a boundary.
+  {
+    const own = subjectRe(b.interest);
+    if (own && !cards.some((c) => own.test(String(c.front_text ?? '')))) v.push(`own-words: no front uses the buyer's own word for their thing ("${b.interest}"); at least one must say it in their words, not yours`);
+    // The PICTURE may show the thing through its world: a rod and a bite
+    // alarm ARE "fishing" (flagged as not, 2026-12-01). Words must be the
+    // buyer's; pictures may be the insider's.
+    if (subject && !cards.some((c) => subject.test(String(c.art_direction ?? '')))) v.push(`own-thing: no picture shows the thing the buyer actually typed ("${b.interest}"); at least one must draw exactly that`);
+  }
   // No code check for the thing's name on all three fronts. Tried on the
   // West Brom brief (2026-12-01): the prompt's "one or two" nudge is right,
   // but as a floor it sent "The Hawthorns. Through everything. Still
