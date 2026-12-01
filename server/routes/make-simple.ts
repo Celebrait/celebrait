@@ -29,6 +29,8 @@ export type SimpleTone = 'funny' | 'rude' | 'lovely' | 'quirky' | 'silly';
 export const SIMPLE_SHAPES = ['greeting', 'truth', 'title'] as const;
 export type SimpleShape = (typeof SIMPLE_SHAPES)[number];
 
+export type SimpleLook = 'poster' | 'rich';
+
 export interface SimpleBrief {
   who: string;            // "Dad", "Friend", "Best mate"
   gender?: 'him' | 'her' | 'unspecified';
@@ -37,6 +39,20 @@ export interface SimpleBrief {
   frontWord?: string;     // "Dad" or a name, if they chose one for the front
   tone: SimpleTone;
   kid: boolean;           // under 12 → silly, whatever was chosen
+}
+
+/** What a card may call them. "Merry Christmas, Friend." shipped on
+ *  three cards of the first run: nobody writes Friend on a card. A
+ *  family word or a name they typed is addressable; a relationship
+ *  label (Friend, Colleague, Sister, Someone else) is not, except Best
+ *  mate, which is "mate". Null means: don't address them at all. */
+export function addressFor(b: Pick<SimpleBrief, 'who' | 'frontWord'>): string | null {
+  const typed = b.frontWord?.trim();
+  if (typed) return typed;
+  const w = b.who.trim().toLowerCase();
+  if (/^(mum|mam|mom|dad|nan|nanny|nana|gran|grandma|grandad|grandpa|auntie|aunt|uncle|son|daughter|grandson|granddaughter)$/.test(w)) return b.who.trim();
+  if (/^best mate$/.test(w)) return 'mate';
+  return null;
 }
 
 export interface SimpleCard {
@@ -50,7 +66,11 @@ export interface SimpleCard {
 /** The house look. Fixed here, not chosen per set, so every set on the
  *  site reads as one shop's range. The writer chooses the SUBJECT and the
  *  PALETTE; the medium and the type are ours. */
-export const SIMPLE_LOOK = 'Flat, modern, clean illustration: bold simple shapes, confident colour, ONE subject drawn large on a clean ground, real empty space kept for the words. Contemporary and printed this year, never antique, never photoreal, never a pile of props.';
+export const SIMPLE_LOOKS: Record<SimpleLook, string> = {
+  poster: 'Flat, modern, clean illustration: bold simple shapes, confident colour, ONE subject drawn large on a clean ground, real empty space kept for the words. Contemporary and printed this year, never antique, never photoreal, never a pile of props.',
+  rich: 'Richly illustrated with real depth, light and atmosphere (weather, dusk, warmth, frost): ONE subject drawn large and beautifully, the scene around it kept simple, real empty space kept for the words. Contemporary and printed this year, never antique, never photoreal, never a pile of props.',
+};
+export const SIMPLE_LOOK = SIMPLE_LOOKS.poster;
 export const SIMPLE_TYPEFACE = 'a bold, clean, modern geometric sans, set BIG and stacked into two or three lines, the words as large as the picture allows and readable from across a room';
 
 const TONES: Record<SimpleTone, string> = {
@@ -62,13 +82,13 @@ const TONES: Record<SimpleTone, string> = {
 };
 
 const SHAPES_TEXT = `THE THREE CARDS, always in this order:
-1. THE GREETING. "Merry Christmas" and their thing, in one breath. Example: "Merry Christmas, Dad. Course is open. Probably."
-2. THE TRUTH. One fact about them and their thing, stated flat. Example: "Checks the forecast. Goes anyway."
-3. THE TITLE. Them as a label: who they are in three to five words, full stops between. Example: "Dad. Golfer. Part-time meteorologist."`;
+1. THE GREETING. "Merry Christmas" first, then the turn: a joke about their thing in the same breath. It is a card with a joke in it, never a summary of the brief. Example: "Merry Christmas, Dad. Course is open. Probably." Not: "Merry Christmas, Dad. Golf. Bad weather."
+2. THE TRUTH. One fact about them and their thing, stated flat. Something you'd only know if you knew them. Example: "Checks the forecast. Goes anyway."
+3. THE TITLE. Them as a label: who they are in three to five words, full stops between. Example: "Dad. Golfer. Part-time meteorologist." With no name to use: "Walker. Stubborn. Out in it."`;
 
-export function simpleSystemPrompt(b: SimpleBrief): string {
+export function simpleSystemPrompt(b: SimpleBrief, look: SimpleLook = 'poster'): string {
   const tone = b.kid ? 'silly' : b.tone;
-  const called = b.frontWord?.trim() || b.who;
+  const called = addressFor(b);
   return `You write personalised UK Christmas cards, the kind that sells in a good independent card shop. Short, plain, British. The buyer typed ONE thing about the person; you write three cards, each a different way of saying "this is you".
 
 ${SHAPES_TEXT}
@@ -77,14 +97,15 @@ TONE: ${TONES[tone]}
 
 RULES
 - Eight words max on a front. Five is better. Every word earns its place.
-- Say their thing in plain words on every card. Recognition sells cards; cleverness doesn't. The reader has never seen the brief and must get it in two seconds.
-- Call them "${called}" on at least one card.
+- Say their thing in plain words on every card. Recognition sells cards; cleverness doesn't. The reader has never seen the brief and must get it in two seconds. Plain is not the same as copying the brief out: find the fact inside it.
+- ${called ? `Call them "${called}" on at least one card.` : `Do not address them by name or label on any card (the buyer gave no name, and "${b.who}" is not something you write on a card). The title card labels what they do, not who they are to the buyer.`}
 - British English and British things, always. Never "bangs", "mom", "color", "vacation", "candy".
 - No puns on Christmas words (present, wrap, season, trim, sleigh, elf). No dashes: full stops do the work.
 - Never explain the joke. Never write a line that needs a second read.
 
-THE PICTURE. Every card is drawn in the house look: ${SIMPLE_LOOK}
+THE PICTURE. Every card is drawn in the house look: ${SIMPLE_LOOKS[look]}
 Each art_direction names ONE subject from their world, drawn large, and where the empty space for the words is. 25 words max. Never a list of props. Never describe the words as small.
+It is a Christmas card: fold exactly ONE festive touch into the subject itself (frost on the boots, fairy lights in the rain, a paper hat on the trolley, snow on the umbrella), never a bauble stapled beside it.
 Each palette: two or three named colours, the lead colour first. Three different leads across the set.
 
 Return JSON only:
@@ -115,6 +136,7 @@ const SWEAR = /\b(fuck\w*|shit\w*|bollocks?|bastards?|arse\w*|bloody|twats?|pric
 const MASKED = /\*{2,}|\bf-?word\b|\bs-?word\b|\beff(ing)?\b/i;
 const AMERICAN = /\b(bangs|mom|mommy|color|colors|favorite|vacation|candy|sidewalk|gotten|diaper|cookies)\b/i;
 const XMAS_PUN = /\bpresence\b|present tense|\bseasoned\b|trim and proper|serve the season|\bwrapped up\b|\bsleigh(ed|ing)? it\b|\belfie\b|yule be|\bfir real\b|\btreat yo/i;
+const FESTIVE = /\b(frost\w*|snow\w*|icicles?|fairy lights|lights|wreath|holly|mistletoe|robin|tinsel|baubles?|paper (hat|crown)|crackers?|candle\w*|stocking|santa|reindeer|sleigh|christmas|festive|december|winter)\b/i;
 const FILLER = /^(the|and|for|with|her|his|their|our|your|you|she|him|them|they|all|any|some|loves?|likes?|into|about|from|that|this|really|very|big|bit|lot|lots|of|when|even|not|too|also|just|always|never|instead|people|someone|everyone)$/i;
 
 /** Stem the buyer's words so "walking" matches walk, walks, walker,
@@ -134,8 +156,11 @@ export function simpleVerify(cards: SimpleCard[], b: SimpleBrief): string[] {
   if (cards.length !== 3) return ['not-three-cards'];
   const tone = b.kid ? 'silly' : b.tone;
   const subject = subjectRe(b.interest);
-  const called = (b.frontWord?.trim() || b.who).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const calledRe = new RegExp(`\\b${called}\\b`, 'i');
+  const called = addressFor(b);
+  const calledRe = called ? new RegExp(`\\b${called.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i') : null;
+  // When nobody is addressable, the label itself must not leak onto a
+  // front ("Merry Christmas, Friend." / "Friend. Walker. ...").
+  const labelRe = called ? null : new RegExp(`(^|[^a-z])${b.who.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z]|$)`, 'i');
   let sweary = 0;
   cards.forEach((c, i) => {
     const n = i + 1;
@@ -154,9 +179,11 @@ export function simpleVerify(cards: SimpleCard[], b: SimpleBrief): string[] {
     if (/[—–]/.test(front)) v.push(`dash: card ${n} uses a dash; full stops do the work`);
     if (/\bsmall\b|\btiny\b|\bcaption\b/i.test(String(c.art_direction ?? ''))) v.push(`type: card ${n}'s art direction shrinks the words; they are set big on every card`);
     if (String(c.art_direction ?? '').split(/\s+/).length > 32) v.push(`picture: card ${n}'s art direction is a list; one subject, 25 words`);
+    if (!FESTIVE.test(String(c.art_direction ?? ''))) v.push(`christmas: card ${n}'s picture has no festive touch; fold one into the subject (frost, snow, lights, a paper hat)`);
+    if (labelRe && labelRe.test(front)) v.push(`label: card ${n} writes "${b.who}" on the front; nobody writes that on a card. Address nobody, label what they do`);
   });
   if (tone === 'rude' && sweary < 2) v.push(`rude: only ${sweary} of three fronts carry a real swear, printed in full; at least two must`);
-  if (!cards.some((c) => calledRe.test(String(c.front_text ?? '')))) v.push(`name: no front calls them "${b.frontWord?.trim() || b.who}"; one must`);
+  if (calledRe && !cards.some((c) => calledRe.test(String(c.front_text ?? '')))) v.push(`name: no front calls them "${called}"; one must`);
   return v;
 }
 
@@ -169,8 +196,8 @@ export interface SimpleResult {
 }
 
 /** Write a set. One repair round at most, aimed at the cards named. */
-export async function simpleConcepts(openai: OpenAI, b: SimpleBrief, opts: { slot: string; signal?: AbortSignal; timeoutMs?: number }): Promise<SimpleResult> {
-  const sys = simpleSystemPrompt(b);
+export async function simpleConcepts(openai: OpenAI, b: SimpleBrief, opts: { slot: string; signal?: AbortSignal; timeoutMs?: number; look?: SimpleLook }): Promise<SimpleResult> {
+  const sys = simpleSystemPrompt(b, opts.look ?? 'poster');
   const user = simpleUserPrompt(b);
   const p = helperParams(900, 0.9);
   const meter: SimpleResult['meter'] = { rounds: 0, writerMs: [], cents: 0, perRound: [], firstFronts: [] };
