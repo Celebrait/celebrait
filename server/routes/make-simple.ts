@@ -76,22 +76,58 @@ export const SIMPLE_TYPEFACE = 'a bold, clean, modern geometric sans, set BIG an
 const TONES: Record<SimpleTone, string> = {
   funny: 'FUNNY. The laugh is the product. Observe them and their thing and report it straight: the habit, the ritual, the thing everyone who knows them knows. Deadpan means flat and literal, not clever. No swearing of any grade.',
   rude: 'RUDE. Mate to mate, affectionate abuse. Swear properly and PRINT THE WORD IN FULL: fucking, shit, bollocks, bastard, arse, bloody. Never asterisks, never hints, never "f-word". At least two of the three cards carry a real swear. Rude is the voice, not just the word: the line should still sting with the swear taken out.',
-  lovely: 'LOVELY. Make them feel loved, through their thing. Specific beats gushing: the real detail that proves you have noticed them. No jokes at their expense, no swearing. Warm, plain, sincere, never soppy.',
-  quirky: 'QUIRKY. The world is slightly off. Objects have opinions, the weather takes it personally, odd specifics said with a completely straight face. Small and strange, never slapstick, never Santa. Adult, dry, offbeat. No swearing.',
+  lovely: 'LOVELY. Make them feel loved, through their thing. This is NOT the funny card with the joke removed: every line is fond, and the fondness is the point. The truth is the thing you would thank them for ("Every walk is better with you in it."); the title is praise ("Dad. Golfer. Best company in any weather."); the greeting is warm ("Merry Christmas to my favourite walking partner."). Specific beats gushing. No teasing, no moaning jokes, no swearing. Warm, plain, sincere, never soppy.',
+  quirky: 'QUIRKY. The world is slightly off. Objects have opinions, the weather takes it personally, odd specifics said with a completely straight face ("Owns four coats. Trusts none of them." / "Blames the wind. The wind denies everything."). Never the line the funny card would write; find the odd angle. Small and strange, never slapstick, never Santa. Adult, dry, offbeat. No swearing.',
   silly: 'SILLY. Daft and big-hearted, for a child: Santa, elves and reindeer doing THEIR thing, played straight with wonder. Simple words a child can read aloud. No swearing, nothing sarcastic, nothing knowing.',
 };
 
-const SHAPES_TEXT = `THE THREE CARDS, always in this order:
-1. THE GREETING. "Merry Christmas" first, then the turn: a joke about their thing in the same breath. It is a card with a joke in it, never a summary of the brief. Example: "Merry Christmas, Dad. Course is open. Probably." Not: "Merry Christmas, Dad. Golf. Bad weather."
-2. THE TRUTH. One fact about them and their thing, stated flat. Something you'd only know if you knew them. Example: "Checks the forecast. Goes anyway."
-3. THE TITLE. Them as a label: who they are in three to five words, full stops between. Example: "Dad. Golfer. Part-time meteorologist." With no name to use: "Walker. Stubborn. Out in it."`;
+/** The three shapes, with examples in THIS tone. The first version gave
+ *  funny examples to every tone, and lovely came back as the funny set
+ *  with the swearing removed: the examples outweigh the tone paragraph,
+ *  so each tone gets its own. */
+const EXAMPLES: Record<SimpleTone, { greeting: string[]; truth: string[]; title: string[] }> = {
+  funny: {
+    greeting: ['Merry Christmas, Dad. Course is open. Probably.', 'Merry Christmas. Boots by the door, just in case.'],
+    truth: ['Checks the forecast. Goes anyway.', 'Four hours of golf. Five of weather chat.'],
+    title: ['Dad. Golfer. Part-time meteorologist.', 'Walker. Stubborn. Out in it.'],
+  },
+  rude: {
+    greeting: ['Merry Christmas. Still fucking walking.', 'Merry Christmas, Dad. Weather\'s shit. Play anyway.'],
+    truth: ['Doesn\'t want to. Walks anyway. Bastard.', 'Four hours of golf. Five hours of moaning.'],
+    title: ['Dad. Scratch moaner. Bogey golfer.', 'Walker. Stubborn arse. Out in it.'],
+  },
+  lovely: {
+    greeting: ['Merry Christmas to my favourite walking partner.', 'Merry Christmas, Dad. Fairway\'s all yours.'],
+    truth: ['Every walk is better with you in it.', 'Rain or not, you always turn up.'],
+    title: ['Dad. Golfer. Best company in any weather.', 'Walker. Early riser. Always worth the call.'],
+  },
+  quirky: {
+    greeting: ['Merry Christmas. The puddles say hi.', 'Merry Christmas, Dad. The clouds have been informed.'],
+    truth: ['Owns four coats. Trusts none of them.', 'Blames the wind. The wind denies everything.'],
+    title: ['Walker. Rain\'s favourite person.', 'Dad. Golfer. In talks with the weather.'],
+  },
+  silly: {
+    greeting: ['Merry Christmas! Santa\'s switched to walking boots.', 'Merry Christmas, Dad! Rudolph\'s caddying.'],
+    truth: ['Reindeer refused. She walked it.', 'Santa checked the forecast. Dad didn\'t.'],
+    title: ['Walker. Puddle champion. Snow fan.', 'Dad. Golfer. Santa\'s favourite.'],
+  },
+};
+
+function shapesText(tone: SimpleTone): string {
+  const e = EXAMPLES[tone];
+  const q = (xs: string[]) => xs.map((x) => `"${x}"`).join(' / ');
+  return `THE THREE CARDS, always in this order:
+1. THE GREETING. "Merry Christmas" first, then ONE line with a turn in it, about their thing, in the same breath. Good: ${q(e.greeting)}. Bad, and banned: a list of nouns after the greeting ("Merry Christmas. Walking. Still raining." / "Merry Christmas, Dad. Golf. Raining again."). That is the brief read back, not a card.
+2. THE TRUTH. One fact about them and their thing, stated flat. Something you'd only know if you knew them. Good: ${q(e.truth)}.
+3. THE TITLE. Them as a label: who they are in three to five words, full stops between. Good: ${q(e.title)}.`;
+}
 
 export function simpleSystemPrompt(b: SimpleBrief, look: SimpleLook = 'poster'): string {
   const tone = b.kid ? 'silly' : b.tone;
   const called = addressFor(b);
   return `You write personalised UK Christmas cards, the kind that sells in a good independent card shop. Short, plain, British. The buyer typed ONE thing about the person; you write three cards, each a different way of saying "this is you".
 
-${SHAPES_TEXT}
+${shapesText(tone)}
 
 TONE: ${TONES[tone]}
 
@@ -105,7 +141,7 @@ RULES
 
 THE PICTURE. Every card is drawn in the house look: ${SIMPLE_LOOKS[look]}
 Each art_direction names ONE subject from their world, drawn large, and where the empty space for the words is. 25 words max. Never a list of props. Never describe the words as small.
-It is a Christmas card: fold exactly ONE festive touch into the subject itself (frost on the boots, fairy lights in the rain, a paper hat on the trolley, snow on the umbrella), never a bauble stapled beside it.
+It is a Christmas card: fold exactly ONE festive touch into the subject itself, a different one on each card (frost on it, snow settling on it, fairy lights wound round it, a paper hat on it, a sprig of holly tucked in it, winter dusk light), never a bauble stapled beside it. Fairy lights on an umbrella is the obvious one: use it at most once a set.
 Each palette: two or three named colours, the lead colour first. Three different leads across the set.
 
 Return JSON only:
@@ -168,6 +204,21 @@ export function simpleVerify(cards: SimpleCard[], b: SimpleBrief): string[] {
     const words = front.split(/\s+/).filter(Boolean).length;
     if (words > 8) v.push(`length: card ${n} has ${words} words; eight is the maximum, five is better`);
     if (i === 0 && !/merry christmas/i.test(front)) v.push(`shape: card 1 is THE GREETING and must say "Merry Christmas"`);
+    if (i === 0 && /merry christmas/i.test(front)) {
+      // The brief read back as a list ("Merry Christmas. Walking. Still
+      // raining.") shipped on three of six greetings. After the greeting
+      // and any name, two or more fragments of one or two words each is
+      // the list; one real line with a turn in it passes.
+      // "Nice hair. Bollocks." and "Walking weather. Allegedly." are the
+      // same shape with a turn in the last word, so the test is whether
+      // EVERY fragment is made only of the brief's own words and weather
+      // filler. A fragment with one word from outside that set is a turn.
+      const rest = front.replace(/^.*?merry christmas[^.!?]*[.!?]\s*/i, '').trim();
+      const frags = rest.split(/[.!?]+/).map((f) => f.trim()).filter(Boolean);
+      const FLAT = /^(still|again|rain\w*|snow\w*|cold|wet|wind\w*|weather|bad|good|in|the|a|on|out|it|and|all|of|'s)$/i;
+      const flat = (f: string) => f.toLowerCase().split(/\s+/).every((w) => FLAT.test(w.replace(/[^a-z']/g, '')) || (subject?.test(w) ?? false));
+      if (frags.length >= 2 && frags.every((f) => f.split(/\s+/).length <= 2 && flat(f))) v.push(`greeting: card 1 reads the brief back as a list of words after Merry Christmas; write one line with a turn in it`);
+    }
     if (subject && !subject.test(front) && !subject.test(String(c.art_direction ?? ''))) {
       v.push(`subject: card ${n} never says or draws "${b.interest}" in plain words; say the thing`);
     }
