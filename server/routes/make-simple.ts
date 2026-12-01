@@ -84,7 +84,7 @@ const TONES: Record<SimpleTone, string> = {
   funny: 'FUNNY. The laugh is the product. Observe them and their thing and report it straight: the habit, the ritual, the thing everyone who knows them knows. Deadpan means flat and literal, not clever. No swearing of any grade.',
   rude: 'RUDE. Mate to mate, affectionate abuse. Swear properly and PRINT THE WORD IN FULL: fucking, shit, bollocks, bastard, arse, bloody. Never asterisks, never hints, never "f-word". At least two of the three cards carry a real swear. Rude is the voice, not just the word: the line should still sting with the swear taken out.',
   lovely: 'LOVELY. Make them feel loved, through their thing. This is NOT the funny card with the joke removed: every line is fond, and the fondness is the point. The truth is the thing you would thank them for ("Every walk is better with you in it."); the title is praise ("Dad. Golfer. Best company in any weather."); the greeting is warm ("Merry Christmas to my favourite walking partner."). Specific beats gushing. No teasing, no moaning jokes, no swearing. Warm, plain, sincere, never soppy.',
-  quirky: 'QUIRKY. The world is slightly off. Objects have opinions, the weather takes it personally, odd specifics said with a completely straight face ("Owns four coats. Trusts none of them." / "Blames the wind. The wind denies everything."). Never the line the funny card would write; find the odd angle. Small and strange, never slapstick, never Santa. Adult, dry, offbeat. No swearing.',
+  quirky: 'QUIRKY. The world is slightly off. Objects have opinions, the weather takes it personally, odd specifics said with a completely straight face ("Owns four coats. Trusts none of them." / "Blames the wind. The wind denies everything."). Never the line the funny card would write; find the odd angle. The oddness lives in the WORLD around their thing, never in a dig at the thing: quirky is affectionate, and deadpan is not contempt. Small and strange, never slapstick, never Santa. Adult, dry, offbeat. No swearing.',
   silly: 'SILLY. Daft and big-hearted, for a child: Santa, elves and reindeer doing THEIR thing, played straight with wonder. Simple words a child can read aloud. No swearing, nothing sarcastic, nothing knowing.',
 };
 
@@ -140,8 +140,10 @@ ${shapesText(tone)}
 TONE: ${family ? RUDE_FAMILY : TONES[tone]}
 
 RULES
+- THEIR THING IS LOVED, AND EVERY CARD IS ON THEIR SIDE. The buyer typed the thing this person loves. The jokes are the insider's own jokes (the loyalty, the ritual, the suffering borne proudly), never an outsider's sneer at the thing itself. "West Brom ruins Saturdays. Repeatedly." is a rival's line and a failed card; "West Brom. Through everything. Still here." is the fan's. A card that mocks what they love is the one failure nobody forgives.
 - Eight words max on a front. Five is better. Every word earns its place.
-- Say their thing in plain words on every card. Recognition sells cards; cleverness doesn't. The reader has never seen the brief and must get it in two seconds. Plain is not the same as copying the brief out: find the fact inside it.
+- Say their thing in plain words. Recognition sells cards; cleverness doesn't. The reader has never seen the brief and must get it in two seconds. Plain is not the same as copying the brief out: find the fact inside it. Name the thing itself on one or two fronts, not all three; the picture carries it on the rest.
+- A NAMED CLUB, TEAM, BAND, SHOW OR PLACE brings its own world: its colours, its nickname, its ground, its kit, its rituals. The pictures wear those colours and that world (never its crest, badge, logo or any protected design), so a fan knows whose card it is from across the room.
 - ${called ? `Call them "${called}" on at least one card.` : `Do not address them by name or label on any card (the buyer gave no name, and "${b.who}" is not something you write on a card). The title card labels what they do, not who they are to the buyer.`}
 - British English and British things, always. Never "bangs", "mom", "color", "vacation", "candy".
 - No puns on Christmas words (present, wrap, season, trim, sleigh, elf). No dashes: full stops do the work.
@@ -150,7 +152,7 @@ RULES
 THE PICTURE. Every card is drawn in the house look: ${SIMPLE_LOOKS[look]}
 Each art_direction names ONE subject from their world, drawn large, and where the empty space for the words is. 25 words max. Never a list of props. Never describe the words as small.
 It is a Christmas card: fold exactly ONE festive touch into the subject itself, a different one on each card (frost on it, snow settling on it, fairy lights wound round it, a paper hat on it, a sprig of holly tucked in it, winter dusk light), never a bauble stapled beside it. Fairy lights on an umbrella is the obvious one: use it at most once a set.
-Each palette: two or three named colours, the lead colour first. Three different leads across the set.
+Each palette: two or three named colours, the lead colour first. Three different leads across the set, unless the thing OWNS its colours (a club's stripes, a band's cover, a team's kit): then those colours lead every card and the set spreads around them.
 
 Return JSON only:
 {"cards":[
@@ -178,6 +180,12 @@ export function simpleUserPrompt(b: SimpleBrief): string {
 
 const SWEAR = /\b(fuck\w*|shit\w*|bollocks?|bastards?|arse\w*|bloody|twats?|pricks?|wank\w*|bugger\w*|sod(ding)?|cunt\w*|bitch\w*)\b/i;
 const STRONG = /\b(fuck\w*|shit\w*|bastards?|twats?|pricks?|wank\w*|cunt\w*|bitch\w*)\b/i;
+/** An outsider's verdict on the thing they love. First live customer
+ *  (Brother, quirky, "West Bromwich Albion FC", 2026-12-01) got "West
+ *  Brom ruins Saturdays. Repeatedly." and "Professionally disappointed."
+ *  and walked. A fan's card can mourn; it never sneers. Rude is exempt
+ *  because its abuse is aimed at the person, affectionately, by design. */
+const SNEER = /\b(ruins?|ruined|ruining|disappoint\w*|embarrass\w*|hopeless|pointless|rubbish|terrible|awful|dreadful|useless|waste of|let(s|ting)? (you|everyone) down|never wins?|always los\w+)\b/i;
 const MASKED = /\*{2,}|\bf-?word\b|\bs-?word\b|\beff(ing)?\b/i;
 const AMERICAN = /\b(bangs|mom|mommy|color|colors|favorite|vacation|candy|sidewalk|gotten|diaper|cookies)\b/i;
 const XMAS_PUN = /\bpresence\b|present tense|\bseasoned\b|trim and proper|serve the season|\bwrapped up\b|\bsleigh(ed|ing)? it\b|\belfie\b|yule be|\bfir real\b|\btreat yo/i;
@@ -232,6 +240,7 @@ export function simpleVerify(cards: SimpleCard[], b: SimpleBrief): string[] {
       v.push(`subject: card ${n} never says or draws "${b.interest}" in plain words; say the thing`);
     }
     if (MASKED.test(front)) v.push(`masked: card ${n} hides a swear behind asterisks; print the word or write the line without it`);
+    if (tone !== 'rude' && SNEER.test(front)) v.push(`side: card ${n} sneers at the thing they love ("${front}"); every card is on their side. The fan's own joke, never the rival's`);
     if (tone !== 'rude' && SWEAR.test(front)) v.push(`swear: card ${n} swears and this tone doesn't; take it out`);
     if (tone === 'rude' && SWEAR.test(front)) sweary += 1;
     if (tone === 'rude' && FAMILY_GRADE.test(b.who.trim()) && STRONG.test(front)) v.push(`family: card ${n} uses a strong or aimed swear on a card for a ${b.who}; milds only (bloody, bollocks, sod, arse)`);
@@ -244,6 +253,12 @@ export function simpleVerify(cards: SimpleCard[], b: SimpleBrief): string[] {
     if (labelRe && labelRe.test(front)) v.push(`label: card ${n} writes "${b.who}" on the front; nobody writes that on a card. Address nobody, label what they do`);
   });
   if (tone === 'rude' && sweary < 2) v.push(`rude: only ${sweary} of three fronts carry a real swear, printed in full; at least two must`);
+  // No code check for the thing's name on all three fronts. Tried on the
+  // West Brom brief (2026-12-01): the prompt's "one or two" nudge is right,
+  // but as a floor it sent "The Hawthorns. Through everything. Still
+  // there." back for a repair that returned "West Bromwich Albion FC.
+  // Still there." A fan's cards naming the club three times is a lesser
+  // fault than a repair round that trades a good line for a worse one.
   if (calledRe && !cards.some((c) => calledRe.test(String(c.front_text ?? '')))) v.push(`name: no front calls them "${called}"; one must`);
   return v;
 }
