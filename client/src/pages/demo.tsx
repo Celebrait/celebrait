@@ -45,7 +45,7 @@ import { copyFor } from '@shared/market-copy';
 
 export interface DemoPreset {
   /** Chip labels exactly as the brief shows them. */
-  who: string; occasion: string; age: string; vibe: 'Light Humour' | 'Warm' | 'Rude' | 'One of each';
+  who: string; occasion: string; age: string; vibe: 'Funny' | 'Rude' | 'Lovely' | 'Quirky';
   thing: string; cant: string; front: 'role' | 'name' | 'none'; name: string;
   dear: string; from: string;
   /** The typed hook line, when the run opens with one. */
@@ -62,7 +62,7 @@ export interface DemoPreset {
 
 export const DEMO_PRESETS: Record<string, DemoPreset> = {
   'mum-70-garden': {
-    who: 'Mum', occasion: 'Birthday', age: '70', vibe: 'Warm',
+    who: 'Mum', occasion: 'Birthday', age: '70', vibe: 'Lovely',
     thing: 'Her garden — the roses, the robin, the shed radio', cant: 'Slugs', front: 'role', name: 'Linda',
     dear: 'Dear Mum,', from: 'All our love, Aidan & Sam x',
     hookLine: 'Watch us make a card for Mum. 70. Lives in her garden.',
@@ -70,7 +70,7 @@ export const DEMO_PRESETS: Record<string, DemoPreset> = {
     photo: '/proof-source-photo.webp',
   },
   'dad-60-canal': {
-    who: 'Dad', occasion: 'Birthday', age: '60', vibe: 'Light Humour',
+    who: 'Dad', occasion: 'Birthday', age: '60', vibe: 'Funny',
     thing: 'Fishing on the canal every Sunday, rain or shine', cant: 'Getting up before 6am', front: 'role', name: 'Dave',
     dear: 'Dear Dad,', from: 'Love, Aidan x',
     hookLine: 'Watch us make a card for Dad. 60. Canal fishing every Sunday.',
@@ -80,7 +80,7 @@ export const DEMO_PRESETS: Record<string, DemoPreset> = {
   // Three for him."): the phone section of the rack ad. The typed line is
   // what she says in the voiceover, so the screen and the script agree.
   'dad-60-shed': {
-    who: 'Dad', occasion: 'Birthday', age: '60', vibe: 'Light Humour',
+    who: 'Dad', occasion: 'Birthday', age: '60', vibe: 'Funny',
     thing: 'His shed, his air fryer, and what he paid for the house in 1994', cant: 'Self-service checkouts', front: 'role', name: 'Dave',
     dear: 'Dear Dad,', from: 'Love, Hannah x',
     // Not 'Golf' as the can't-stand: the engine drew a golf flag as the
@@ -695,7 +695,8 @@ export function PhotoPicker({ photo, onPick, onCancel }: { photo: string; onPick
 }
 
 const OCCASION_CHIP: Record<string, string> = { birthday: 'Birthday', christmas: 'Christmas', anniversary: 'Anniversary', wedding: 'Wedding' };
-const VIBE_CHIP: Record<string, DemoPreset['vibe']> = { funny: 'Light Humour', warm: 'Warm', rude: 'Rude', mix: 'One of each' };
+// Old saved runs still say warm/mix; they land on their nearest tone.
+const VIBE_CHIP: Record<string, DemoPreset['vibe']> = { funny: 'Funny', warm: 'Lovely', lovely: 'Lovely', rude: 'Rude', quirky: 'Quirky', mix: 'Funny' };
 /** A builder config filled from a saved run: the answers, the words and
  *  the photo come from the run, so the replay types what was typed. */
 export function configFromRun(r: ReplayRun, base: DemoConfig, clip: ClipKey = base.clip ?? 'full'): DemoConfig {
@@ -719,7 +720,7 @@ export function configFromRun(r: ReplayRun, base: DemoConfig, clip: ClipKey = ba
     hookLine: clip === 'full' && r.hook_line ? r.hook_line : (CLIPS.find((c) => c.key === clip) ?? CLIPS[0]).hook(whoWords === 'them' ? 'them' : whoWords),
   };
 }
-const VIBE_WORDS: Record<string, string> = { funny: 'Light Humour', warm: 'Warm', rude: 'Rude', mix: 'One of each' };
+const VIBE_WORDS: Record<string, string> = { funny: 'Funny', warm: 'Lovely', lovely: 'Lovely', rude: 'Rude', quirky: 'Quirky', mix: 'Funny' };
 /** The brief as a few short chips, for "Guess the brief". */
 function guessChipsOf(b: Partial<Brief> | null): string[] {
   if (!b) return [];

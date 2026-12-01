@@ -22,7 +22,7 @@ import { CropDialog } from '@/components/studio/crop-dialog';
 import { PhotoConsentLine, PhotoTips, readPhotoConsent, rememberPhotoConsent } from '@/components/photo-consent-tips';
 import { likenessNoteForSet, ANALYSIS_GATE_MS, type PhotoSetNote } from '@/lib/photo-likeness';
 import { toast } from '@/hooks/use-toast';
-import { BriefQuestions, readBriefFromSearch, briefToSearch, isBriefComplete, occasionLabelFor, ageOf, isKidBrief, whoPhrase, whoPossessive, VIBE_LABEL, VIBE_SUB, MUM_WORD, frontWordOf, briefLanguage, type Brief, type Vibe, type QuestionKey } from '@/components/brief-questions';
+import { BriefQuestions, readBriefFromSearch, briefToSearch, isBriefComplete, occasionLabelFor, ageOf, isKidBrief, whoPhrase, whoPossessive, VIBE_LABEL, VIBE_SUB, VIBES, MUM_WORD, frontWordOf, briefLanguage, type Brief, type Vibe, type QuestionKey } from '@/components/brief-questions';
 import { StepChips, type StepChip } from '@/components/step-chips';
 import { MakeNarration } from '@/components/make-narration';
 import { LeadTimeNotice } from '@/components/lead-time-notice';
@@ -387,8 +387,17 @@ export default function MakePage() {
     setCameoUrl(null); setCameoKept(false); setCameoError(''); setFailMsg('');
     setWaitConcepts(null); setLanded(0);
     try {
+      // THE SIMPLE PIPELINE (Aidan 2026-12-01: "let's switch this on").
+      // One look, three shapes, four tones; see server/routes/make-simple.ts.
+      // `tone` still rides along in the old engine's vocabulary so the
+      // server's schema and the admin pages read it unchanged; the engine
+      // itself reads simpleTone. Under 12 the server plays it silly whatever
+      // was chosen, so a kid's Rude tap is harmless, but we still send funny.
+      const simpleTone = isKid && tone === 'rude' ? 'funny' : tone;
       const j = await makePost('concepts', {
-        occasion: occasionLabel, who: brief.who.trim() || 'Anyone', gender: brief.gender ?? undefined, tone: isKid && tone === 'rude' ? 'funny' : tone,
+        occasion: occasionLabel, who: brief.who.trim() || 'Anyone', gender: brief.gender ?? undefined,
+        tone: simpleTone === 'lovely' ? 'warm' : simpleTone === 'quirky' ? 'funny' : simpleTone,
+        simpleTone, simpleLook: 'rich',
         // Free composition ALWAYS (Aidan 2026-09-03: "no 50/50 roll") —
         // unset, the engine coin-flips dealt-vs-free formats per set.
         // ⚠️ memory:false IS THE LOCKED DECISION (Aidan 2026-08-19, schema
@@ -399,7 +408,7 @@ export default function MakePage() {
         // characters / insideMode / freeStyle dropped the same day: the
         // v2 pipeline never reads them (freeStyle feeds only the classic
         // system prompt; the other two print their schema defaults).
-        pipeline: 'celebrait', freeComposition: true, age: ageNum,
+        pipeline: 'simple', freeComposition: true, age: ageNum,
         interest: brief.thing.trim() || undefined, dislikes: brief.cant.trim() || undefined, recipientName: brief.name.trim() || undefined, frontWord: frontWordOf(brief), memory: false,
         // ZA only: the card's language (English unless the buyer chose one).
         ...(marketId() === 'ZA' ? { language: briefLanguage(brief) } : {}),
@@ -745,7 +754,6 @@ export default function MakePage() {
     // Roll again asks the vibe first (Aidan 2026-09-03): the same tiles
     // the questions use, then three new cards on those details.
     if (askVibe) {
-      const VIBES: Vibe[] = ['mix', 'funny', 'warm', 'rude'];
       const SUB: Record<Vibe, string> = VIBE_SUB;
       return (
         <MakeShell step={step}>

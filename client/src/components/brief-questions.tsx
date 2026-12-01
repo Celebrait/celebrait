@@ -9,7 +9,7 @@
 // itself round-trips through the URL (briefToSearch / readBriefFromSearch)
 // so refresh, back and the hand-off to /make all carry it.
 
-import { Fragment, useMemo, useState, useEffect, useRef } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import { Check, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { useTypewriter } from '@/hooks/use-typewriter';
@@ -25,7 +25,12 @@ import { cardLanguageAvailable, isCardLanguage } from '@shared/card-language';
 const ZA = marketId() === 'ZA';
 
 // ── the brief ────────────────────────────────────────────────────────
-export type Vibe = 'funny' | 'warm' | 'rude' | 'mix';
+/** THE FOUR TONES (Aidan 2026-12-01, the simple pipeline): the tones a
+ *  buyer would name, not the engine's. 'warm' became 'lovely', 'quirky'
+ *  is new, and "One of each" is gone: a buyer who picks Rude wants three
+ *  rude options, not one rude card chaperoned by two polite ones. Old
+ *  links carrying vibe=warm or vibe=mix are mapped on the way in. */
+export type Vibe = 'funny' | 'rude' | 'lovely' | 'quirky';
 /** What goes on the front of all three cards (Aidan 2026-09-15: a Dad
  *  card with DAVE across it "kinda weird… they might want Dad there
  *  instead"). 'role' = the relationship word (Dad), 'name' = the first
@@ -45,7 +50,7 @@ export interface Brief {
   /** The card's language (ZA only, 2026-10-16). Always 'en' in GB. */
   lang: CardLanguage;
 }
-export const emptyBrief = (): Brief => ({ who: '', gender: null, occasion: '', age: '', vibe: 'mix', thing: '', cant: '', name: '', front: 'none', frontText: '', lang: 'en' });
+export const emptyBrief = (): Brief => ({ who: '', gender: null, occasion: '', age: '', vibe: 'funny', thing: '', cant: '', name: '', front: 'none', frontText: '', lang: 'en' });
 /** The languages this occasion can be written in (ZA). English first, always. */
 export const languagesFor = (occasion: string) => (ZA ? CARD_LANGUAGES.filter((l) => cardLanguageAvailable(l.id, occasion)) : CARD_LANGUAGES.filter((l) => l.id === 'en'));
 /** The language the engine is asked for: the buyer's choice when this
@@ -59,22 +64,25 @@ export function frontWordOf(b: Pick<Brief, 'who' | 'name' | 'front'> & { frontTe
   return undefined;
 }
 
-export const VIBE_LABEL: Record<Vibe, string> = { mix: 'One of each', funny: 'All funny', warm: 'All warm', rude: ZA ? 'Playful' : 'All rude' };
-/** Customer-facing labels only — the engine still receives funny/warm/rude/mix.
- *  "Rude", not "Cheeky" (Aidan 2026-11-24): the tile switches on proper
- *  swearing, and "Cheeky" undersold it. "Can’t decide?" left the mix
- *  tile’s label for the divider drawn above it. */
+export const VIBE_LABEL: Record<Vibe, string> = { funny: 'Funny', rude: ZA ? 'Playful' : 'Rude', lovely: 'Lovely', quirky: 'Quirky' };
+/** Customer-facing labels. "Rude", not "Cheeky" (Aidan 2026-11-24): the
+ *  tile switches on proper swearing, and "Cheeky" undersold it. The swear
+ *  is printed in full now, never starred (Aidan 2026-12-01: asterisks in
+ *  a headline font looked like a text message). */
 const VIBE_META: Record<Vibe, { label: string; sub: string }> = {
-  funny: { label: 'Light Humour', sub: 'a good laugh, kindly meant' },
-  warm: { label: 'Warm', sub: 'heartfelt, the kind they keep' },
-  rude: ZA ? { label: 'Playful', sub: 'light teasing, kindly meant' } : { label: 'Rude', sub: 'proper swearing, tastefully starred out' },
-  mix: { label: 'One of each', sub: 'three cards, three vibes, you choose after' },
+  funny: { label: 'Funny', sub: 'the laugh, kindly meant' },
+  rude: ZA ? { label: 'Playful', sub: 'light teasing, kindly meant' } : { label: 'Rude', sub: 'proper swearing, printed in full' },
+  lovely: { label: 'Lovely', sub: 'heartfelt, the kind they keep' },
+  quirky: { label: 'Quirky', sub: 'dry, odd, slightly off' },
 };
 /** The vibe sub-lines, for pages that draw their own vibe tiles (/make's re-deal). */
-export const VIBE_SUB: Record<Vibe, string> = { funny: VIBE_META.funny.sub, warm: VIBE_META.warm.sub, rude: VIBE_META.rude.sub, mix: VIBE_META.mix.sub };
+export const VIBE_SUB: Record<Vibe, string> = { funny: VIBE_META.funny.sub, rude: VIBE_META.rude.sub, lovely: VIBE_META.lovely.sub, quirky: VIBE_META.quirky.sub };
 /** "Mum" in GB, "Mom" in ZA: for example copy. */
 export const MUM_WORD = ZA ? 'Mom' : 'Mum';
-const VIBES: Vibe[] = ['funny', 'warm', 'rude', 'mix'];
+export const VIBES: Vibe[] = ['funny', 'rude', 'lovely', 'quirky'];
+/** Old links and saved drafts: the retired values land on their nearest tone. */
+export const vibeFrom = (v: string | null | undefined): Vibe =>
+  v === 'warm' ? 'lovely' : v === 'rude' || v === 'lovely' || v === 'quirky' ? v : 'funny';
 // Wife, Husband, Girlfriend, Boyfriend, Auntie, Uncle and Cousin added
 // 2026-11-19 (Aidan: "the recipients selector needs more… my mate
 // mentioned husband wife"): the list had "Partner" and nothing else for
@@ -190,8 +198,6 @@ const ZA_THING_EXAMPLES_DEFAULT = ['fishing', 'just passed her driving test', 't
 const thingExamplesFor = (who: string): string[] => (ZA ? ZA_THING_EXAMPLES[who] ?? ZA_THING_EXAMPLES_DEFAULT : THING_EXAMPLES[who] ?? THING_EXAMPLES_DEFAULT);
 /** The studio's occasion picker: four up front, the rest behind More, and Other as free text. */
 const PRIMARY_OCCASIONS: readonly string[] = ['birthday', 'christmas', 'anniversary', 'wedding'];
-const VIBE_SET = new Set<string>(VIBES);
-
 export function readBriefFromSearch(search: string): Brief {
   const q = new URLSearchParams(search);
   const who = q.get('who') ?? '';
@@ -204,7 +210,7 @@ export function readBriefFromSearch(search: string): Brief {
     gender: g === 'him' || g === 'her' ? g : (RECIPIENTS.find((r) => r.label === who)?.implies ?? null),
     occasion: (q.get('occasion') ?? '').toLowerCase().slice(0, 40),
     age: (q.get('age') ?? '').replace(/\D/g, '').slice(0, 3),
-    vibe: VIBE_SET.has(v) ? (v as Vibe) : 'mix',
+    vibe: vibeFrom(v),
     thing: (q.get('thing') ?? '').slice(0, 120),
     cant: (q.get('cant') ?? '').slice(0, 60),
     name,
@@ -222,7 +228,7 @@ export function briefToSearch(b: Brief): string {
   if (b.gender) q.set('gender', b.gender);
   if (b.occasion) q.set('occasion', b.occasion);
   if (b.age) q.set('age', b.age);
-  if (b.vibe !== 'mix') q.set('vibe', b.vibe);
+  if (b.vibe !== 'funny') q.set('vibe', b.vibe);
   if (b.thing) q.set('thing', b.thing);
   if (b.cant) q.set('cant', b.cant);
   if (b.name) q.set('name', b.name);
@@ -329,7 +335,7 @@ export function BriefQuestions({ brief, onChange, onDone, skin, initialStep = 0,
   const s = SKIN[skin];
   const [qIndex, setQIndex] = useState(initialStep);
   // In the filmed demo nothing shows as chosen until it's tapped (a
-  // default 'One of each' or 'Mum' already lit reads as a glitch).
+  // default 'Funny' or 'Mum' already lit reads as a glitch).
   const [touched, setTouched] = useState<Set<string>>(() => new Set());
   const touch = (k: string) => setTouched((t) => (t.has(k) ? t : new Set(t).add(k)));
   const shown = (k: string, on: boolean) => on && (!minimal || touched.has(k));
@@ -488,29 +494,13 @@ export function BriefQuestions({ brief, onChange, onDone, skin, initialStep = 0,
             <div className="space-y-2.5 mt-4">
               {VIBES.map((t) => {
                 const off = t === 'rude' && isKid;
-                // "One of each" is the escape hatch, not a fourth flavour:
-                // last, dashed, no fill, and under a drawn "Can’t decide?"
-                // divider. Spacing and a dashed edge alone still read as a
-                // fourth option in the same list (Aidan 2026-11-24: "make the
-                // one of each more obviously separate"). The filmed demo keeps
-                // its screens free of helper copy, so there it just says "or".
-                const mix = t === 'mix';
                 return (
-                  <Fragment key={t}>
-                  {mix && (
-                    <div className="flex items-center gap-3 pt-3 pb-1" aria-hidden="true">
-                      <span className="h-px flex-1 bg-keeper-hair" />
-                      <span className="text-[13px] font-medium text-keeper-body">{minimal ? 'or' : 'Can’t decide?'}</span>
-                      <span className="h-px flex-1 bg-keeper-hair" />
-                    </div>
-                  )}
-                  <button type="button" disabled={off} onClick={() => { touch('vibe'); set({ vibe: t }); setQIndex(idx + 1); }} className={`${s.tile(shown('vibe', brief.vibe === t))} w-full disabled:opacity-40 ${mix ? 'border-dashed bg-transparent' : ''}`}>
+                  <button key={t} type="button" disabled={off} onClick={() => { touch('vibe'); set({ vibe: t }); setQIndex(idx + 1); }} className={`${s.tile(shown('vibe', brief.vibe === t))} w-full disabled:opacity-40`}>
                     {minimal
                       ? <span className="block text-sm font-medium text-keeper-ink">{VIBE_META[t].label}{off ? ' (not under 18)' : ''}</span>
                       : <span className="min-w-0"><span className="block text-sm font-medium text-keeper-ink">{VIBE_META[t].label}</span><span className="block text-xs text-keeper-meta">{off ? 'off for under-18s' : VIBE_META[t].sub}</span></span>}
                     {shown('vibe', brief.vibe === t) && <span className={s.tick}><Check className="w-3 h-3" strokeWidth={3} /></span>}
                   </button>
-                  </Fragment>
                 );
               })}
             </div>

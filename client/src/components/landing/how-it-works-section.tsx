@@ -102,7 +102,7 @@ const MAKER_SETS: Record<'default' | 'christmas', MakerSet> = {
     questions: [
       { q: "Who's it for?", a: 'Dad' },
       { q: 'How old', a: '60' },
-      { q: 'The vibe', a: 'Light Humour' },
+      { q: 'The vibe', a: 'Funny' },
       { q: 'What they love', a: 'Shed, air fryer' },
       { q: 'Their name', a: 'Dave' },
     ],

@@ -119,9 +119,9 @@ export function writingBeats({ brief, age, occasionLabel }: MakeNarrationInput):
   // The vibe.
   const vibe: Record<Brief['vibe'], BeatPart[]> = {
     funny: [plain('Aiming for the laugh, not the eye-roll.')],
-    warm: [plain('Warm, not soppy. There’s a line, and we’re staying on the right side of it.')],
-    rude: [plain('Rude, but the kind you’d still put on the mantelpiece.')],
-    mix: [plain('One funny, one warm, one rude. You’ll choose.')],
+    rude: [plain('Rude, and printed in full. No asterisks.')],
+    lovely: [plain('Lovely, not soppy. There’s a line, and we’re staying on the right side of it.')],
+    quirky: [plain('Quirky. The world’s slightly off, and we’re keeping a straight face.')],
   };
   beats.push({ id: 'vibe', parts: vibe[brief.vibe] });
 
