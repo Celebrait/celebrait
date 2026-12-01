@@ -448,7 +448,11 @@ export default function MakePage() {
   };
   const renderCell = async (i: number, c: Concept, safer = false): Promise<boolean> => {
     try {
-      const rj = await makePost('render', { front_text: c.front_text, art_direction: c.art_direction, palette: c.palette, typeface: c.typeface, format: c.format ?? 'hero', characters: 'objects', freeStyle: true, ...textCheckFor(c, c.front_text) });
+      // setId + slot: the server keeps a copy of each drawn front against
+      // its set, so /admin/maker can show the three cards a set produced
+      // whether or not anyone picked one (Aidan 2026-12-01: "How do we
+      // see the cards generated??").
+      const rj = await makePost('render', { front_text: c.front_text, art_direction: c.art_direction, palette: c.palette, typeface: c.typeface, format: c.format ?? 'hero', characters: 'objects', freeStyle: true, setId: c.setId, slot: i + 1, ...textCheckFor(c, c.front_text) });
       setCells((prev) => prev.map((x, j) => (j === i ? { ...x, imageUrl: rj.imageUrl, error: undefined, code: undefined, textFailed: rj.textCheck === 'failed' } : x)));
       setLanded((n) => n + 1);
       return true;

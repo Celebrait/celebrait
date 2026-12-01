@@ -17,6 +17,9 @@ type SetRow = {
   /** The front we drew, once they finished a card from this set. Null
    *  while they only picked, or never picked. */
   front_src: string | null;
+  /** The three fronts as drawn for this set, by slot, picked or not.
+   *  Null per slot where nothing was kept (sets before 2026-12-01). */
+  renders: Array<string | null>;
 };
 type PhotoRow = {
   card_id: number; created_at: string; status: string; recipient: string | null; occasion: string | null;
@@ -232,6 +235,11 @@ export default function AdminMakerPage() {
                         const isPick = s.picked === String(i + 1);
                         return (
                           <li key={i} className={`rounded-lg border p-3 text-[13px] ${isPick ? 'border-brand bg-brand-muted' : 'border-keeper-hair'}`}>
+                            {s.renders?.[i] && (
+                              <a href={s.renders[i]!} target="_blank" rel="noreferrer" title="Open full size" className="mb-2 block overflow-hidden rounded-md border border-keeper-hair bg-stone-50">
+                                <CardImage src={s.renders[i]!} alt={`Card ${i + 1} as drawn`} loading="lazy" className="aspect-square w-full object-cover" />
+                              </a>
+                            )}
                             <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-keeper-meta">
                               Card {i + 1}{isPick ? ' · picked' : ''}{f.tone ? ` · ${f.tone}` : ''}
                             </div>

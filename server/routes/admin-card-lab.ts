@@ -54,7 +54,7 @@ import { getProvider } from '../providers/registry';
 import { logGeneration } from '../prompts/generation-log';
 import { llmCostCents, chatUsageCents } from '../prompts/llm-cost';
 import { assessCameoRender } from '../photos/analyze';
-import { logMakeSet } from '../make-insights';
+import { logMakeSet, logMakeRender } from '../make-insights';
 import { simpleConcepts, SIMPLE_LOOKS, SIMPLE_TYPEFACE, type SimpleBrief, type SimpleTone } from './make-simple';
 
 /** The model every door draws with in production. The three-card route
@@ -189,6 +189,29 @@ async function persistResearchRender(req: Request, frontText: string | undefined
     await db.insert(researchRenders).values({ kind, front_text: frontText?.slice(0, 400) ?? null, image_path: filename });
   } catch (err) {
     console.warn('[RESEARCH] live render capture failed (non-fatal):', err);
+  }
+}
+/** A customer set's drawn front, kept AS MADE for /admin/maker (Aidan
+ *  2026-12-01: "How do we see the cards generated??"). Until now the
+ *  three fronts were data URLs in the customer's browser and nowhere
+ *  else, so a set nobody picked from left only its words behind. Stored
+ *  at the grid tier only (512px webp, tens of KB): it is an admin
+ *  thumbnail, never a print asset, and the picked card is stored in full
+ *  by the save path as before. Customer door only. Never throws. */
+async function persistMakeRender(req: Request, setId: string | undefined, slot: number | undefined, imageUrl: string | undefined): Promise<void> {
+  try {
+    if (!(req.originalUrl ?? req.path ?? '').startsWith('/api/make/')) return;
+    if (!setId || !slot) return;
+    if (typeof imageUrl !== 'string' || !imageUrl.startsWith('data:image/') || imageUrl.length > 12_000_000) return;
+    const buffer = Buffer.from(imageUrl.replace(/^data:image\/\w+;base64,/, ''), 'base64');
+    const { default: sharp } = await import('sharp');
+    const thumb = await sharp(buffer).resize({ width: 512, height: 512, fit: 'inside', withoutEnlargement: true }).webp({ quality: 78 }).toBuffer();
+    const filename = `maker_set_${setId.replace(/[^a-z0-9]/gi, '')}_${slot}_t.webp`;
+    if (isR2Enabled()) await r2Put(filename, thumb, 'image/webp');
+    else await fs.writeFile(path.join(process.cwd(), 'stored_images', filename), thumb);
+    logMakeRender(setId, slot, filename);
+  } catch (err) {
+    console.warn('[MAKE-INSIGHTS] set render capture failed (non-fatal):', (err as Error)?.message ?? err);
   }
 }
 /** ── THE GUEST MAKER GATE (the doorway's door one → /make)
@@ -3163,7 +3186,7 @@ export function registerAdminCardLabRoutes(app: Express): void {
           fronts: concepts.map((c) => ({ front_text: c.front_text, art_direction: c.art_direction, tone: c.tone })),
           flagged: out.violations, costCents: out.meter.cents,
         });
-        return res.json({ concepts, notes: [], archetype: null, territories: [], violations: out.violations, compMode: 'simple',
+        return res.json({ concepts, notes: [], archetype: null, territories: [], violations: out.violations, compMode: 'simple', world: out.world,
           meter: { setId, rounds: out.meter.rounds, totalMs, archetypeMs: 0, writerMs: out.meter.writerMs, senseMs: [], cents: Math.round(out.meter.cents * 100) / 100,
             perRound: out.meter.perRound, repairMode: 'card', firstFronts: out.meter.firstFronts, flagged: [], flaggedOpen: false, repaired: [] } });
       } catch (err) {
@@ -4504,6 +4527,11 @@ function renderFailureCode(err: any): 'safety' | 'rate' | 'server' | 'auth' | 't
        *  concept's front_text). Never runs for 'en' or outside ZA. */
       language: z.enum(['en', 'af', 'zu', 'xh']).optional(),
       expectedText: z.string().max(300).optional(),
+      /** Which customer set and slot this front belongs to (2026-12-01),
+       *  so the drawn card is kept against the set for /admin/maker.
+       *  Customer door only; the lab never sends them. */
+      setId: z.string().max(16).optional(),
+      slot: z.number().int().min(1).max(3).optional(),
     });
     let body: z.infer<typeof schema>;
     try {
@@ -4616,6 +4644,7 @@ function renderFailureCode(err: any): 'safety' | 'rate' | 'server' | 'auth' | 't
       const providerId = labImageProvider(req, body.provider);
       const { result, text } = await withTextCheck(await attempt(providerId), providerId);
       void persistResearchRender(req, body.front_text, result.imageUrl, 'front');
+      void persistMakeRender(req, body.setId, body.slot, result.imageUrl);
       res.json({
         imageUrl: result.imageUrl, costUsd: result.costUsd,
         durationMs: result.durationMs,
@@ -4634,6 +4663,7 @@ function renderFailureCode(err: any): 'safety' | 'rate' | 'server' | 'auth' | 't
       try {
         const { result, text } = await withTextCheck(await attempt('gemini-flash'), 'gemini-flash');
         void persistResearchRender(req, body.front_text, result.imageUrl, 'front');
+        void persistMakeRender(req, body.setId, body.slot, result.imageUrl);
         res.json({
           imageUrl: result.imageUrl, costUsd: result.costUsd,
           durationMs: result.durationMs, drawnBy: 'gemini (openai refused)',

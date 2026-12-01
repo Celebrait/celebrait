@@ -64,6 +64,19 @@ export async function ensureMakeInsightTables(): Promise<void> {
     // 2026-11-27: which route the step belongs to (null = the three-card
     // route, every row written before the photo route was counted).
     await db.execute(sql`alter table make_steps add column if not exists route text`);
+    // 2026-12-01: the three drawn fronts of a customer set, kept AS MADE,
+    // so /admin/maker shows the cards whether or not anyone picked one
+    // (Aidan: "How do we see the cards generated??"). The images were
+    // only ever data URLs in the customer's browser until now. One row
+    // per slot; a re-roll makes a new set, so a set's slot is written once.
+    await db.execute(sql`create table if not exists make_renders (
+      id bigserial primary key,
+      set_id text not null,
+      slot smallint not null,
+      image_path text not null,
+      created_at timestamptz not null default now()
+    )`);
+    await db.execute(sql`create index if not exists make_renders_set_id_idx on make_renders (set_id)`);
   } catch (err) {
     console.warn('[MAKE-INSIGHTS] table check failed:', (err as Error)?.message ?? err);
   }
@@ -82,6 +95,12 @@ export function logMakeSet(s: {
     values (${s.setId}, ${occ(s.occasion)}, ${s.tone ?? null}, ${s.recipient?.slice(0, 60) ?? null}, ${s.interest?.slice(0, 200) ?? null},
       ${s.dislike?.slice(0, 200) ?? null}, ${JSON.stringify(s.fronts)}::jsonb, ${s.flagged?.length ? JSON.stringify(s.flagged) : null}::jsonb, ${s.costCents ?? null})`)
     .catch((e) => console.warn('[MAKE-INSIGHTS] set log failed (non-fatal):', (e as Error)?.message ?? e));
+}
+
+/** A drawn front for slot 1-3 of a customer set (the render handler, /api/make/ door only). */
+export function logMakeRender(setId: string, slot: number, imagePath: string): void {
+  void db.execute(sql`insert into make_renders (set_id, slot, image_path) values (${setId.slice(0, 16)}, ${slot}, ${imagePath})`)
+    .catch((e) => console.warn('[MAKE-INSIGHTS] render log failed (non-fatal):', (e as Error)?.message ?? e));
 }
 
 export function logMakeStep(step: MakeStep, o: { route?: MakeRoute; occasion?: string | null; setId?: string | null; detail?: string | null; source?: string | null; device?: string | null }): void {
@@ -161,6 +180,10 @@ export function registerMakeInsights(app: Express): void {
                pk.detail as picked,
                fc.id as card_id,
                fc.front_image_path, fc.front_image_url,
+               -- The three fronts as drawn for this set, by slot (null
+               -- where a slot never finished drawing, or for sets made
+               -- before 2026-12-01).
+               (select jsonb_object_agg(r.slot, r.image_path) from make_renders r where r.set_id = s.set_id) as renders,
                (fc.id is not null and exists (
                  select 1 from studio_orders so where so.card_id = fc.id and so.payment_status = 'paid'
                )) as paid
@@ -184,9 +207,10 @@ export function registerMakeInsights(app: Express): void {
         days, occasion: o, route: 'maker',
         funnel: [...MAKE_STEPS.map((s) => ({ step: s, n: counts[s]?.n ?? 0, fromMeta: counts[s]?.fromMeta ?? 0 })),
           { step: 'paid', n: (paid.rows[0] as { n: number } | undefined)?.n ?? 0, fromMeta: null }],
-        sets: (sets.rows as any[]).map(({ front_image_path, front_image_url, ...r }) => ({
+        sets: (sets.rows as any[]).map(({ front_image_path, front_image_url, renders, ...r }) => ({
           ...r,
           front_src: resolveStoredImageUrl(front_image_path, front_image_url),
+          renders: [1, 2, 3].map((slot) => (renders && renders[String(slot)] ? resolveStoredImageUrl(renders[String(slot)], null) : null)),
         })),
       });
     } catch (err) {
