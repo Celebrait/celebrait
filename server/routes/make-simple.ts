@@ -153,7 +153,9 @@ THE PICTURES: THREE DIFFERENT KINDS, ONE PER SHAPE, so a set is never three vers
 - The truth shows A MOMENT: their thing in the act (the bounce in the stands, the walk up to the ground, hands round a pie), drawn large and close.
 - The title shows THE OBJECT: one thing from their world that stands for all of it, drawn huge and beautifully.
 House look: ${SIMPLE_LOOKS[look]}
-Each art_direction: the subject, drawn from their world's own specifics, and where the empty space for the words is. 25 words max. Never a pile of props. Never describe the words as small. One festive touch folded in (frost, snow, lights, holly, dusk), a different one per card. Never a crest, badge, logo or any protected design; the colours and the world carry it.
+Each art_direction: the subject, drawn from their world's own specifics, and where the empty space for the words is. 25 words max. Never a pile of props. Never describe the words as small. One festive touch folded in (frost, snow, lights, holly, dusk), a different one per card.
+A NAMED PET OR BREED is drawn as exactly that breed, named in the art direction every time the animal appears ("a Yorkshire terrier, silky steel-and-tan coat, small clipped face"). A wrong breed is a wrong card, and "a dog" becomes a spaniel.
+A FILM, TV, GAME OR BOOK FRANCHISE: the pictures show THE FAN, never the franchise. The shelf of discs and boxed sets, the homemade costume on a hanger, the themed mug, the popcorn and the dimmed room for the opening minute, the queue outside the cinema in the cold: yes, and three different ones, never a remote twice. The franchise's own vehicles, creatures, characters, costumes, weapons, props or planets: never, not even "in the style of". Those designs belong to someone else and the printer will not print them. The WORDS may still name the fan's rituals and the famous lines everyone knows. Never a crest, badge, logo or any protected design; the colours and the world carry it.
 Palette: two or three named colours, lead first. If the thing owns its colours (a club's kit, a band's cover), they lead every card.
 
 Return JSON only:
