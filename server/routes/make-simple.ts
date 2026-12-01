@@ -73,6 +73,13 @@ export const SIMPLE_LOOKS: Record<SimpleLook, string> = {
 export const SIMPLE_LOOK = SIMPLE_LOOKS.poster;
 export const SIMPLE_TYPEFACE = 'a bold, clean, modern geometric sans, set BIG and stacked into two or three lines, the words as large as the picture allows and readable from across a room';
 
+/** Rude for a parent or grandparent swears in printed British milds.
+ *  "Mum. Baking bastard." shipped on the first Mum run: a rude card for
+ *  a mum is "bloody perfect anyway", not an aimed insult. Peers (mates,
+ *  siblings, partners, friends) get the full range. */
+export const FAMILY_GRADE = /^(mum|mam|mom|dad|nan|nanny|nana|gran|grandma|grandad|grandpa|auntie|aunt|uncle)$/i;
+const RUDE_FAMILY = 'RUDE, FOR A PARENT OR GRANDPARENT. Cheeky and affectionate, swearing in printed British milds only: bloody, bollocks, sod, arse, bugger, damn. Never fucking, shit, bastard, twat, or any word aimed AT them. At least two of the three cards carry a mild swear, printed in full, never asterisks. Rude is the voice: "Baking. No recipe. Bloody perfect anyway." is the register.';
+
 const TONES: Record<SimpleTone, string> = {
   funny: 'FUNNY. The laugh is the product. Observe them and their thing and report it straight: the habit, the ritual, the thing everyone who knows them knows. Deadpan means flat and literal, not clever. No swearing of any grade.',
   rude: 'RUDE. Mate to mate, affectionate abuse. Swear properly and PRINT THE WORD IN FULL: fucking, shit, bollocks, bastard, arse, bloody. Never asterisks, never hints, never "f-word". At least two of the three cards carry a real swear. Rude is the voice, not just the word: the line should still sting with the swear taken out.',
@@ -92,7 +99,7 @@ const EXAMPLES: Record<SimpleTone, { greeting: string[]; truth: string[]; title:
     title: ['Dad. Golfer. Part-time meteorologist.', 'Walker. Stubborn. Out in it.'],
   },
   rude: {
-    greeting: ['Merry Christmas. Still fucking walking.', 'Merry Christmas, Dad. Weather\'s shit. Play anyway.'],
+    greeting: ['Merry Christmas. Still fucking walking.', 'Merry Christmas, Dad. Weather\'s bloody awful. Play anyway.'],
     truth: ['Doesn\'t want to. Walks anyway. Bastard.', 'Four hours of golf. Five hours of moaning.'],
     title: ['Dad. Scratch moaner. Bogey golfer.', 'Walker. Stubborn arse. Out in it.'],
   },
@@ -125,11 +132,12 @@ function shapesText(tone: SimpleTone): string {
 export function simpleSystemPrompt(b: SimpleBrief, look: SimpleLook = 'poster'): string {
   const tone = b.kid ? 'silly' : b.tone;
   const called = addressFor(b);
+  const family = tone === 'rude' && FAMILY_GRADE.test(b.who.trim());
   return `You write personalised UK Christmas cards, the kind that sells in a good independent card shop. Short, plain, British. The buyer typed ONE thing about the person; you write three cards, each a different way of saying "this is you".
 
 ${shapesText(tone)}
 
-TONE: ${TONES[tone]}
+TONE: ${family ? RUDE_FAMILY : TONES[tone]}
 
 RULES
 - Eight words max on a front. Five is better. Every word earns its place.
@@ -169,6 +177,7 @@ export function simpleUserPrompt(b: SimpleBrief): string {
 // repair round rewrites only that one and leaves good lines alone.
 
 const SWEAR = /\b(fuck\w*|shit\w*|bollocks?|bastards?|arse\w*|bloody|twats?|pricks?|wank\w*|bugger\w*|sod(ding)?|cunt\w*|bitch\w*)\b/i;
+const STRONG = /\b(fuck\w*|shit\w*|bastards?|twats?|pricks?|wank\w*|cunt\w*|bitch\w*)\b/i;
 const MASKED = /\*{2,}|\bf-?word\b|\bs-?word\b|\beff(ing)?\b/i;
 const AMERICAN = /\b(bangs|mom|mommy|color|colors|favorite|vacation|candy|sidewalk|gotten|diaper|cookies)\b/i;
 const XMAS_PUN = /\bpresence\b|present tense|\bseasoned\b|trim and proper|serve the season|\bwrapped up\b|\bsleigh(ed|ing)? it\b|\belfie\b|yule be|\bfir real\b|\btreat yo/i;
@@ -225,6 +234,7 @@ export function simpleVerify(cards: SimpleCard[], b: SimpleBrief): string[] {
     if (MASKED.test(front)) v.push(`masked: card ${n} hides a swear behind asterisks; print the word or write the line without it`);
     if (tone !== 'rude' && SWEAR.test(front)) v.push(`swear: card ${n} swears and this tone doesn't; take it out`);
     if (tone === 'rude' && SWEAR.test(front)) sweary += 1;
+    if (tone === 'rude' && FAMILY_GRADE.test(b.who.trim()) && STRONG.test(front)) v.push(`family: card ${n} uses a strong or aimed swear on a card for a ${b.who}; milds only (bloody, bollocks, sod, arse)`);
     if (AMERICAN.test(front) || AMERICAN.test(String(c.inside_text ?? ''))) v.push(`british: card ${n} uses an American word; British English only`);
     if (XMAS_PUN.test(front)) v.push(`pun: card ${n} puns on a Christmas word; those are the cracker shelf`);
     if (/[—–]/.test(front)) v.push(`dash: card ${n} uses a dash; full stops do the work`);
