@@ -184,6 +184,14 @@ export default function DoorwayBPage() {
   };
   const begin = () => { makeStep('started', { occasion: xmas ? 'christmas' : null }); setStarting(true); window.setTimeout(() => { setStarting(false); setStarted(true); }, 650); };
   const reduced = useReducedMotion();
+  // The wall's "Make yours" on the Christmas page: back up to the box (or
+  // the questions, if they swapped) instead of off to /make's own
+  // questions, which would be a third way in. Focus waits for the scroll
+  // so a phone's keyboard doesn't open halfway down the page.
+  const backToTheBox = () => {
+    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+    window.setTimeout(() => document.getElementById('quick-idea')?.focus({ preventScroll: true }), reduced ? 0 : 450);
+  };
   // The wall itself lives in components/catalogue/card-drift.tsx (the
   // hand-picked carousel cards first, then a birthday shuffle). Only the
   // rack counts are fetched here.
@@ -315,12 +323,15 @@ export default function DoorwayBPage() {
               {/* The fixed walls are OUR examples (made-up briefs and faces),
                   so the label must not say "made for real people" (DMCC).
                   Only the rack's own stock keeps the old line. */}
-              <p className={EYEBROW}>{rack && !xmas ? 'From the rack · made for real people' : 'Each one drawn from a few answers'}</p>
+              {/* Christmas (2026-12-02): the page is one box now, and every card
+                  on its wall was drawn from one typed line, so the label
+                  says so. */}
+              <p className={EYEBROW}>{rack && !xmas ? 'From the rack · made for real people' : xmas ? 'Each one drawn from a single line' : 'Each one drawn from a few answers'}</p>
             </div>
             <div className="mt-3 pl-6 md:pl-[max(1.5rem,calc((100vw-72rem)/2+1.5rem))]">
               {/* Names on most, people in some (Aidan 2026-11-19). While the
                   rack sells, the everyday page still shows the rack. */}
-              {xmas ? <CardDrift cards={CHRISTMAS_WALL} makeHref="/make?occasion=christmas" />
+              {xmas ? <CardDrift cards={CHRISTMAS_WALL} makeHref="/make?occasion=christmas" onMake={backToTheBox} />
                 : rack ? <CardDrift />
                 : <CardDrift cards={MAKER_WALL} />}
             </div>

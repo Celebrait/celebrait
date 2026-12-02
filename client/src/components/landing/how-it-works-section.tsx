@@ -60,6 +60,9 @@ const Card3DViewer = lazy(() =>
 // Five rows, not six: the Christmas page arrives with the occasion chosen.
 interface MakerSet {
   fronts: string[]; pick: number; inside: string; who: string; pickAlt: string; questions: Array<{ q: string; a: string }>;
+  /** The one-line box instead of the question rows (the Christmas page
+   *  from 2026-12-02, which opens on that box). */
+  idea?: string;
   /** The photo step, "put them in it": the photo, and the picked card as
    *  the engine redrew it from that photo. Only a set that has one gets
    *  the extra step. */
@@ -106,6 +109,10 @@ const MAKER_SETS: Record<'default' | 'christmas', MakerSet> = {
       { q: 'What they love', a: 'Shed, air fryer' },
       { q: 'Their name', a: 'Dave' },
     ],
+    // The same brief as one typed line, as the page now asks for it. The
+    // cards were dealt from these exact words through the questions; the
+    // line holds nothing the five answers didn't.
+    idea: 'My dad Dave, 60. His shed, his air fryer, and what he paid for the house in 1994.',
   },
 };
 const TYPE_MS = 35;
@@ -137,14 +144,15 @@ const COPY: Record<Door | 'makerChristmas', { eyebrow: string; heading: string; 
     ],
   },
   makerChristmas: {
-    eyebrow: 'From five answers',
+    // One line, not five questions (2026-12-02): the page opens on the box.
+    eyebrow: 'From one line',
     heading: 'How it works',
-    sub: 'Five questions. Three Christmas cards. Under a minute to draw.',
+    sub: 'One line. Three Christmas cards. Under a minute to draw.',
     beats: [
       // The four headings are Aidan's own words (2026-11-19); the lines
       // under them only add what the heading has not already said.
-      { label: 'Answer five quick questions', body: "Who it's for and what they're like: a minute of taps." },
-      { label: 'Get three bespoke designs in under a minute', body: 'Written and drawn from your answers.' },
+      { label: 'Tell us the card idea', body: "Who it's for and what they're like, in your own words." },
+      { label: 'Get three bespoke designs in under a minute', body: 'Written and drawn from what you typed.' },
       // The photo step (Aidan 2026-11-18). First built as step 4, then
       // swapped with the inside ("swap 3/4") so the page runs in the
       // maker's own order: pick, photo if you like, then the inside.
@@ -542,7 +550,25 @@ function PhotoBeat3({ c }: { c: Clock }) {
 function MakerBeat1({ c, set }: { c: Clock; set: MakerSet }) {
   const QUESTIONS = set.questions;
   const step = 0.22;
-  useDoneAt(c, 0.9 + QUESTIONS.length * step);
+  useDoneAt(c, set.idea ? 1.6 : 0.9 + QUESTIONS.length * step);
+  // The Christmas page's one box: the label, the line landing in a box
+  // shaped like the page's own, then its button.
+  if (set.idea) return (
+    <div className="absolute inset-0 flex flex-col justify-center gap-[4%] py-[6%]">
+      <motion.span className="text-[12px] font-medium uppercase tracking-[0.1em] text-keeper-meta"
+        initial={from(c, { opacity: 0, x: -10 })} animate={c.play ? { opacity: 1, x: 0 } : undefined} transition={tr(c, 0.1, 0.45)}>
+        The card idea
+      </motion.span>
+      <motion.div className="rounded-2xl border border-keeper-hair bg-white px-4 py-3.5 text-[16px] leading-snug text-keeper-ink shadow-sm"
+        initial={from(c, { opacity: 0, y: 8 })} animate={c.play ? { opacity: 1, y: 0 } : undefined} transition={tr(c, 0.3, 0.6)}>
+        &ldquo;{set.idea}&rdquo;
+      </motion.div>
+      <motion.div className="self-start rounded-full bg-brand px-4 py-2 text-[13px] font-semibold text-brand-foreground shadow-sm"
+        initial={from(c, { opacity: 0, y: 8 })} animate={c.play ? { opacity: 1, y: 0 } : undefined} transition={tr(c, 0.9, 0.5)} aria-hidden="true">
+        Design my three cards →
+      </motion.div>
+    </div>
+  );
   return (
     <div className="absolute inset-0 flex flex-col justify-center gap-[2.6%] py-[4%]">
       {QUESTIONS.map((row, i) => (

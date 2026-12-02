@@ -27,29 +27,43 @@
 // fronts were gone, so each inside's colours, lettering and style were written
 // down from the front picture itself. The messages and the names signing them
 // are OURS, like the names on the fronts: nobody here is real.
+// REDRAWN 2026-12-02 (Aidan: "worth updating the carousel ... with the new
+// approach?"). The page is one box now and the route puts NO PEOPLE on a
+// front, so the six cameo cards above were promising something the box
+// won't make, and the old engine's lines were long. All fourteen are now
+// the live engine's own output from one typed line each (the quick box's
+// "one of each": funny greeting, lovely truth, quirky title), drawn on
+// the rich look, picked for a spread of tones and subjects with no two
+// neighbours alike. Seven lines: dad/golf, Grandad/marrows, sister/
+// marathons, Mum/gin and dog, Dave/darts, husband/lycra, Nan/Alfie, wife/
+// baking. The insides are the engine's own inside_text, drawn by
+// wall-insides.ts (jobs in wall-insides.christmas.json); the Dear/From
+// names are OURS, as before. ?v=2 because the file names are unchanged and
+// a cached old front would show old words. The notes above about cameo
+// and front-word scripts describe the previous set.
 import type { CatalogueCard } from '@/components/catalogue/rack-wall';
 
 const FRONTS: string[] = [
-  "Merry Christmas, Grandad. Watering round first.", // name, person
-  "Nan. Merry Christmas, eyes down for mince pies.", // name
-  "Jess takes the sausage dog out and the suspects with her.", // name, person
-  "Santa agrees. That was a decent price for a house.",
-  "Dave knows exactly which gadget earns its place at Christmas. The air fryer, obviously.", // name, person
-  "Evie’s Christmas list. Biscuit fed. Biscuit cosy. Santa inspected.", // name
-  "Sarah. Christmas Day starts after the lake and before the oven.", // name, person
-  "Merry Christmas Tom. The washing up can see itself out", // name
-  "First tracks. Then crackers.",
-  "Rob knows the Christmas coffee order.", // name, person
-  "Dad. Shed first. Christmas second.", // name
-  "Linda keeps the border in order", // name, person
-  "Evening plan: armchair, blanket, telly, headlines, gone.",
-  "Merry Christmas to the one who gets everyone to reply",
+  "Merry Christmas, Dad. Course open, probably.", // funny
+  "Nobody grows a marrow like you.", // lovely
+  "Marathon. Mentioned. Again.", // quirky
+  "Merry Christmas, Mum. Gin first.", // funny
+  "Nobody does darts like you, Dave.", // lovely
+  "Cyclist. Lycra. Flat white.", // quirky
+  "Merry Christmas, Nan. Alfie still runs this place.", // funny
+  "Nobody bakes like you.", // lovely
+  "Dad. Golfer. Weather commentator.", // quirky
+  "Merry Christmas. Lycra weather again.", // funny
+  "Proud of every marathon.", // lovely
+  "Grandad. Marrow man. Allotment royalty.", // quirky
+  "Merry Christmas, mate. Kebab first, doubles later.", // funny
+  "Nan, Alfie picked the best one.", // lovely
 ];
 
 export const CHRISTMAS_WALL: CatalogueCard[] = FRONTS.map((front_text, i) => ({
   id: -(i + 1),
   front_text,
-  imageUrl: `/xmas-wall/${String(i + 1).padStart(2, '0')}.webp`,
-  insideImageUrl: `/xmas-wall/${String(i + 1).padStart(2, '0')}-inside.webp`,
+  imageUrl: `/xmas-wall/${String(i + 1).padStart(2, '0')}.webp?v=2`,
+  insideImageUrl: `/xmas-wall/${String(i + 1).padStart(2, '0')}-inside.webp?v=2`,
   published: false,
 }));

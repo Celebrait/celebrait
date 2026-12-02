@@ -135,15 +135,19 @@ const forMarket = (faqs: FaqEntry[]): FaqEntry[] =>
 /** `door` picks the answer set: the photo door's ten (default, /photo) or
  *  the three-card door's six (/create). Same chrome either way. */
 // CHRISTMAS (2026-11-18): the ad's landing page leads with the question
-// a December buyer actually has, and its "how it works" answer counts
-// five questions (the occasion arrives chosen). Date from shared/christmas.
+// a December buyer actually has, and its "how it works" answer describes
+// the one-line box the page opens on (2026-12-02; it counted five
+// questions before). Date from shared/christmas.
 const christmasMakerFaqs = (base: FaqEntry[]): FaqEntry[] => [
   {
     q: 'Will it arrive for Christmas?',
     a: `It should, if you order by ${CHRISTMAS_LAST_ORDER_LABEL}. That's our last order date for Christmas. Each card is printed to order, which takes up to three working days, then posted Royal Mail 24, tracked. Order after that and it may arrive after Christmas. The free digital link arrives instantly either way.`,
   },
   ...base.map((f) => (f.q === 'How does it work?'
-    ? { ...f, a: f.a.replace("Six quick questions: who it's for, the occasion, what they're like.", "Five quick questions: who it's for and what they're like.") }
+    // One line, not questions (2026-12-02: the Christmas page opens on
+    // the box). The replace is on the whole opening so a change to the
+    // base answer fails loudly here rather than leaving "six questions".
+    ? { ...f, a: f.a.replace("Six quick questions: who it's for, the occasion, what they're like. From your answers we", "Tell us the card idea in one line: who it's for and what they're like. From that we") }
     // No offer on the Christmas page (Aidan 2026-11-18): the price, plain.
     : f.q === 'What does it cost?'
       ? { ...f, a: `${formatMoney(cardPrice('maker'))} a card, plus ${formatMoney(shippingPrice())} postage, with a free digital link to share included. Making and previewing is free; you only pay when you print one.` }

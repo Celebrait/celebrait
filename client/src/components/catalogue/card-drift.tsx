@@ -44,6 +44,11 @@ interface CardDriftProps {
   /** Where "Make yours" leads, when the page knows better than the route
    *  (the Christmas landing page keeps its occasion). */
   makeHref?: string;
+  /** "Make yours" as an action on this page instead of a link away (the
+   *  Christmas page, 2026-12-02: the box to type in is at the top, so
+   *  "Make yours" takes them back up to it rather than to /make's own
+   *  questions). Wins over makeHref. */
+  onMake?: () => void;
 }
 
 const shuffle = <T,>(a: T[]): T[] => { const p = [...a]; for (let i = p.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; } return p; };
@@ -78,7 +83,7 @@ export function useDriftCards(size = 20, padFrom: string | null = 'birthday', en
   return { cards, loaded };
 }
 
-export function CardDrift({ size = 20, padFrom = 'birthday', className = '', peek = false, cards: given, peekCta = true, makeHref: makeHrefGiven }: CardDriftProps) {
+export function CardDrift({ size = 20, padFrom = 'birthday', className = '', peek = false, cards: given, peekCta = true, makeHref: makeHrefGiven, onMake }: CardDriftProps) {
   const own = useDriftCards(size, given ? null : padFrom, !given);
   const cards = given ?? own.cards;
   const loaded = given ? true : own.loaded;
@@ -136,11 +141,13 @@ export function CardDrift({ size = 20, padFrom = 'birthday', className = '', pee
           )
         ))}
       </div>
-      {peekMode && <CardPeek card={peeking} onClose={() => setPeeking(null)} cta={peekCta} rack={rack} makeHref={makeHref} />}
+      {peekMode && <CardPeek card={peeking} onClose={() => setPeeking(null)} cta={peekCta} rack={rack} makeHref={makeHref} onMake={onMake} />}
     </div>
     {!rack && (
       <p className="mt-2 text-[13px] text-keeper-meta">
-        <Link href={makeHref} className="font-medium text-keeper-ink underline decoration-keeper-hair underline-offset-4 transition-colors hover:text-keeper-gold hover:decoration-keeper-gold">Make yours →</Link>
+        {onMake
+          ? <button type="button" onClick={onMake} className="font-medium text-keeper-ink underline decoration-keeper-hair underline-offset-4 transition-colors hover:text-keeper-gold hover:decoration-keeper-gold">Make yours →</button>
+          : <Link href={makeHref} className="font-medium text-keeper-ink underline decoration-keeper-hair underline-offset-4 transition-colors hover:text-keeper-gold hover:decoration-keeper-gold">Make yours →</Link>}
       </p>
     )}
     </>
@@ -148,7 +155,7 @@ export function CardDrift({ size = 20, padFrom = 'birthday', className = '', pee
 }
 
 /** The lightbox: the card ajar, tap to open, one way onward. */
-function CardPeek({ card, onClose, cta = true, rack, makeHref }: { card: CatalogueCard | null; onClose: () => void; cta?: boolean; rack: boolean; makeHref: string }) {
+function CardPeek({ card, onClose, cta = true, rack, makeHref, onMake }: { card: CatalogueCard | null; onClose: () => void; cta?: boolean; rack: boolean; makeHref: string; onMake?: () => void }) {
   const showcase = card?.published === false;
   return (
     <Dialog open={!!card} onOpenChange={(o) => { if (!o) onClose(); }}>
@@ -164,7 +171,9 @@ function CardPeek({ card, onClose, cta = true, rack, makeHref }: { card: Catalog
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
               <p className="text-[12.5px] text-keeper-meta">{card.insideImageUrl ? 'Tap the card to look inside' : 'Tap the card to turn it'}</p>
-              {!cta ? null : !rack ? (
+              {!cta ? null : !rack && onMake ? (
+                <button type="button" onClick={() => { onClose(); onMake(); }} className="inline-flex items-center rounded-full bg-go px-4 py-2 text-[13px] font-semibold text-go-foreground hover:bg-go-hover">Make yours</button>
+              ) : !rack ? (
                 <Link href={makeHref} className="inline-flex items-center rounded-full bg-go px-4 py-2 text-[13px] font-semibold text-go-foreground hover:bg-go-hover">Make yours</Link>
               ) : showcase ? (
                 <Link href="/photo/make" className="inline-flex items-center rounded-full bg-go px-4 py-2 text-[13px] font-semibold text-go-foreground hover:bg-go-hover">Make one from a photo</Link>
