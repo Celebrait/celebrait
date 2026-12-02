@@ -316,8 +316,13 @@ export default function DoorwayBPage() {
               of other people's cards sits directly under that, competing
               for it.
               The organic page keeps the wall: there it's the proof that
-              earns the Get started press. */}
-          {!adMode && (
+              earns the Get started press.
+              BACK ON for the Christmas page's ad visitors (Aidan
+              2026-12-02: "Show to visitors"). The page now opens on one
+              box, not question one, and the wall is fourteen cards drawn
+              from one line each: under the box it shows what typing a line
+              gets you. Everyday ad visitors (questions) still don't get it. */}
+          {(!adMode || xmas) && (
           <div className="mt-12 md:mt-16">
             <div className="mx-auto max-w-6xl px-6">
               {/* The fixed walls are OUR examples (made-up briefs and faces),
