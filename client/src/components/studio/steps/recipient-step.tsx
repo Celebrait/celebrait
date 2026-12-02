@@ -92,9 +92,13 @@ interface RecipientStepProps {
    *  both name + occasion are set for the first time this visit).
    *  Parent decides whether to actually advance (frontier guard etc.). */
   onAdvance?: () => void;
+  /** The occasion arrived already chosen and isn't the buyer's to change
+   *  here (the Christmas photo ad, 2026-12-02): the ten tiles are hidden,
+   *  so the screen is the name and Continue. */
+  occasionFixed?: boolean;
 }
 
-export function RecipientStep({ state, onChange, onAdvance }: RecipientStepProps) {
+export function RecipientStep({ state, onChange, onAdvance, occasionFixed = false }: RecipientStepProps) {
   // Local copy for the name field so typing doesn't fire a save per
   // keystroke. Commits on blur.
   const [localName, setLocalName] = useState(state.recipient?.name ?? '');
@@ -249,7 +253,7 @@ export function RecipientStep({ state, onChange, onAdvance }: RecipientStepProps
       {/* Leading sub-copy — rhythm parity with the other steps (Scene,
           Style, Front, Review all open with a one-line framing note). */}
       <p className="text-sm text-keeper-body">
-        A name and a reason. That's all we need to start.
+        {occasionFixed ? "Their name. That's all we need to start." : "A name and a reason. That's all we need to start."}
       </p>
 
       {/* Name */}
@@ -265,6 +269,11 @@ export function RecipientStep({ state, onChange, onAdvance }: RecipientStepProps
             onChange={(e) => {
               setLocalName(e.target.value);
               if (!dropdownOpen) setDropdownOpen(true);
+              // With no occasion tiles below, the name is the whole
+              // screen, and the next tap is Next. Committed on blur only,
+              // that tap would merely blur the field (Next still disabled
+              // as it lands), so a phone needed two taps. Commit as typed.
+              if (occasionFixed) onChange({ recipient: { ...state.recipient, name: e.target.value.trim() } });
             }}
             onFocus={() => {
               // Re-open the dropdown on focus so users coming back to
@@ -366,6 +375,7 @@ export function RecipientStep({ state, onChange, onAdvance }: RecipientStepProps
       </div>
 
       {/* Occasion */}
+      {!occasionFixed && (
       <div className="space-y-2">
         <Label className="text-sm text-keeper-ink">What's the celebration?</Label>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -437,6 +447,7 @@ export function RecipientStep({ state, onChange, onAdvance }: RecipientStepProps
           </div>
         )}
       </div>
+      )}
 
     </div>
   );

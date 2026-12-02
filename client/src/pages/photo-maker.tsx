@@ -19,6 +19,7 @@
 import { occasionLabelMid } from '@/lib/occasion-label';
 import { makeStep } from '@/lib/make-steps';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { christmasPhase } from '@shared/christmas';
 import { friendlyError } from '@/lib/friendly-error';
 import { Link, useLocation, useSearch } from 'wouter';
 import { ChevronLeft, ChevronRight, Loader2, Sparkles } from 'lucide-react';
@@ -106,6 +107,13 @@ export default function PhotoMakerPage() {
     const occasion = qp.get('occasion')?.trim();
     return name || occasion ? { recipient: { name: name ?? '', occasion: occasion ?? '' } } : undefined;
   }, []);
+  // CHRISTMAS ARRIVALS (Aidan 2026-12-02, with the photo ad now opening
+  // here instead of on /photo): Christmas is already chosen, so the first
+  // screen hides the ten occasion tiles (it is a name and Continue, as the
+  // three-card questions hide the occasion), and the strip above every
+  // step carries the last order date the landing page used to show.
+  // Read once on arrival, like the seed.
+  const [xmasArrival] = useState(() => seed?.recipient?.occasion === 'christmas' && christmasPhase() === 'open');
   const m = useLocalCardMaker(PUBLIC_STEPS.length, seed as Partial<CardDraftState> | undefined);
   const { state, update, setStep, goNext, goBack, currentStep, furthest } = m;
   const photos = useGuestPhotos();
@@ -249,7 +257,7 @@ export default function PhotoMakerPage() {
           {/* The lead-time notice lives INSIDE the question container
               (Aidan 2026-09-10) — one-off prints, allow a week — so it's
               read with the question, not as page chrome. */}
-          <LeadTimeNotice className="mb-5 sm:mb-6" link={!betaMode} />
+          <LeadTimeNotice className="mb-5 sm:mb-6" link={!betaMode} occasion={state.recipient?.occasion?.trim().toLowerCase()} />
           <h1 className="mx-auto mb-5 max-w-2xl font-display text-xl font-bold tracking-[-0.015em] text-keeper-ink sm:mb-6 sm:text-2xl">
             {headline(currentStep, state)}
           </h1>
@@ -258,6 +266,7 @@ export default function PhotoMakerPage() {
             <RecipientStep
               state={state}
               onChange={update}
+              occasionFixed={xmasArrival && state.recipient?.occasion === 'christmas'}
               // Read through the ref at fire time: the step calls this
               // in the same tick as onChange, before the closure's
               // `state` has caught up (card-maker.tsx does the same).
