@@ -28,7 +28,13 @@ export const MAKE_STEPS = ['landed', 'started', 'questions', 'drawn', 'picked', 
  *  are logged by the generator itself (background-generator.ts), so a
  *  closed tab can't lose them. */
 export const PHOTO_STEPS = ['landed', 'started', 'photo', 'scene', 'generate', 'drawn', 'finished', 'buy'] as const;
-const ALL_STEPS = ['landed', 'started', 'questions', 'photo', 'scene', 'generate', 'drawn', 'picked', 'finished', 'buy'] as const;
+// 'answered' (2026-12-02): one row per question answered on the three-card
+// questions, detail = the question key. "Answered the questions" only
+// counts people who finish all of them, so a visitor who taps Dad and
+// quits at "What's their thing?" looked identical to one who never
+// touched the page (Aidan: about 3% of ad visitors start; is it the ad or
+// the questions?). Not a funnel rung of its own: it is read separately.
+const ALL_STEPS = ['landed', 'started', 'questions', 'answered', 'photo', 'scene', 'generate', 'drawn', 'picked', 'finished', 'buy'] as const;
 export type MakeRoute = 'maker' | 'photo';
 export type MakeStep = (typeof ALL_STEPS)[number];
 
@@ -203,7 +209,28 @@ export function registerMakeInsights(app: Express): void {
         limit 150`);
       const counts: Record<string, { n: number; fromMeta: number }> = {};
       for (const r of steps.rows as Array<{ step: string; n: number; from_meta: number }>) counts[r.step] = { n: r.n, fromMeta: r.from_meta };
+      // Inside the questions: how many answered each one (counted from
+      // 2026-12-02). The last question has no row of its own; finishing it
+      // IS "Answered the questions".
+      const answered = await db.execute(sql`
+        select detail as key, count(*)::int as n,
+               count(*) filter (where source = 'meta')::int as from_meta
+        from make_steps
+        where created_at >= now() - ${days} * interval '1 day'
+          and (${o}::text is null or occasion = ${o})
+          and route is null and step = 'answered'
+        group by detail
+        union all
+        -- "All done" on the same clock as the rows above, so the panel
+        -- never compares five days of finishers with two days of answers.
+        select 'done' as key, count(*)::int as n,
+               count(*) filter (where source = 'meta')::int as from_meta
+        from make_steps
+        where created_at >= greatest(now() - ${days} * interval '1 day', timestamptz '2026-12-02 00:00:00+00')
+          and (${o}::text is null or occasion = ${o})
+          and route is null and step = 'questions'`);
       res.json({
+        questions: (answered.rows as Array<{ key: string; n: number; from_meta: number }>).map((r) => ({ key: r.key, n: r.n, fromMeta: r.from_meta })),
         days, occasion: o, route: 'maker',
         funnel: [...MAKE_STEPS.map((s) => ({ step: s, n: counts[s]?.n ?? 0, fromMeta: counts[s]?.fromMeta ?? 0 })),
           { step: 'paid', n: (paid.rows[0] as { n: number } | undefined)?.n ?? 0, fromMeta: null }],

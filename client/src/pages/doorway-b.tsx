@@ -13,7 +13,7 @@
 // reduced motion, every card tappable. The full rack with its filters
 // follows, exactly as on /door.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { Sparkles, Loader2 } from 'lucide-react';
 import { useReducedMotion } from 'framer-motion';
@@ -99,6 +99,19 @@ export default function DoorwayBPage() {
   const [starting, setStarting] = useState(false);
   // The top of the /admin/maker funnel (counts only, lib/make-steps).
   useEffect(() => { makeStep('landed', { occasion: xmas ? 'christmas' : null }); }, [xmas]);
+  // INSIDE THE QUESTIONS (Aidan 2026-12-02). Each forward move counts the
+  // question just left as answered, so /admin/maker can show whether ad
+  // visitors never tap anything (the ad) or stop at one question (the
+  // questions). The first call is where the page opened, not an answer,
+  // so it only records the starting point; makeStep sends each question
+  // once per page load, so going back and forward never double counts.
+  const qPrev = useRef<number | null>(null);
+  const countAnswered = (i: number, qs: string[]) => {
+    const prev = qPrev.current;
+    qPrev.current = i;
+    if (prev === null || i <= prev) return;
+    for (let k = prev; k < i; k++) if (qs[k]) makeStep('answered', { occasion: xmas ? 'christmas' : null, detail: qs[k] });
+  };
   const begin = () => { makeStep('started', { occasion: xmas ? 'christmas' : null }); setStarting(true); window.setTimeout(() => { setStarting(false); setStarted(true); }, 650); };
   const reduced = useReducedMotion();
   // The wall itself lives in components/catalogue/card-drift.tsx (the
@@ -179,6 +192,7 @@ export default function DoorwayBPage() {
               <div className="mt-6 max-w-3xl">
                 <BriefQuestions skin="landing" compact brief={brief} onChange={setBrief}
                   hide={xmas ? ['occasion'] : undefined}
+                  onStepChange={countAnswered}
                   initialStep={!brief.who ? 0 : xmas || !brief.occasion ? 1 : 2}
                   onDone={(b) => { makeStep('questions', { occasion: xmas ? 'christmas' : b.occasion || null }); navigate(`/make?${briefToSearch(b)}&go=1`); }} />
                 {/* The hand-off (go=1) skips /make's brief panel, so this

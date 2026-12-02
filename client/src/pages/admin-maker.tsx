@@ -28,7 +28,14 @@ type PhotoRow = {
    *  side has actually been drawn. */
   front_src: string | null; inside_src: string | null;
 };
-type MakerResponse = { days: number; occasion: string | null; route: 'maker' | 'photo'; funnel: FunnelRow[]; sets: SetRow[]; photoCards?: PhotoRow[] };
+type MakerResponse = { days: number; occasion: string | null; route: 'maker' | 'photo'; funnel: FunnelRow[]; sets: SetRow[]; photoCards?: PhotoRow[];
+  /** Three cards only: how many answered each question (from 2026-12-02). */
+  questions?: Array<{ key: string; n: number; fromMeta: number }> };
+
+/** The questions in the order the /create page asks them. 'occasion' is
+ *  skipped on the Christmas page; 'name' is last, and finishing it is
+ *  "Answered the questions" itself, so it has no row here. */
+const QUESTION_ROWS: Array<[string, string]> = [['who', 'Who it\'s for'], ['occasion', 'The occasion'], ['age', 'Their age'], ['vibe', 'The vibe'], ['interest', 'Their thing (typed)']];
 
 const STEP_LABEL: Record<string, string> = {
   landed: 'Landed on the page',
@@ -147,6 +154,48 @@ export default function AdminMakerPage() {
                 : '"Landed", "Tapped Get started" and "Answered the questions" are counted on the Christmas page and the everyday /create page. "From Meta" needs utm_source=meta on the ad\'s link. An ad link carrying start=1 opens straight on the questions, so those visitors never press the button: judge them on "Answered the questions", not on "Tapped Get started".'}
             </p>
           </div>
+
+          {data.route === 'maker' && (() => {
+            const landed = data.funnel.find((f) => f.step === 'landed');
+            const qs = new Map((data.questions ?? []).map((q) => [q.key, q]));
+            const done = qs.get('done');
+            const rows = [
+              // Zeros show: a question nobody answers is the row that matters.
+              // Occasion only when counted (the Christmas page skips it).
+              ...QUESTION_ROWS.filter(([k]) => k !== 'occasion' || qs.has(k)).map(([k, label]) => ({ k, label, n: qs.get(k)?.n ?? 0, fromMeta: qs.get(k)?.fromMeta ?? 0 })),
+              ...(done ? [{ k: 'done', label: 'Name, then Design (all done)', n: done.n, fromMeta: done.fromMeta ?? 0 }] : []),
+            ];
+            const base = landed?.n ?? 0;
+            return (
+              <div className="rounded-xl border border-keeper-hair bg-white">
+                <h2 className="border-b border-keeper-hair px-4 py-3 text-sm font-semibold text-keeper-ink">
+                  Inside the questions <span className="font-normal text-keeper-meta">(how many answered each one · counted from 2 December)</span>
+                </h2>
+                {!(data.questions ?? []).some((q) => q.key !== 'done' && q.n > 0) ? (
+                  <p className="px-4 py-6 text-center text-sm text-keeper-meta">Nothing counted yet in this window. Each question is counted as it is answered, from 2 December.</p>
+                ) : (
+                  <div className="divide-y divide-keeper-hair">
+                    {rows.map((r) => {
+                      const pct = base ? Math.round((r.n / base) * 100) : 0;
+                      return (
+                        <div key={r.k} className="flex items-center gap-4 px-4 py-2.5 text-sm">
+                          <span className="w-52 shrink-0 text-keeper-body">{r.label}</span>
+                          <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-stone-100">
+                            <div className="absolute inset-y-0 left-0 rounded-full bg-brand" style={{ width: `${pct}%` }} />
+                          </div>
+                          <span className="w-14 text-right font-semibold tabular-nums text-keeper-ink">{r.n}</span>
+                          <span className="w-24 text-right text-xs tabular-nums text-keeper-meta">{r.fromMeta} from Meta</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                <p className="border-t border-keeper-hair px-4 py-2.5 text-xs text-keeper-meta">
+                  Bars are against everyone who landed. If "Who it's for" is close to zero, people leave before touching anything: that is the ad. If it is healthy and a later row drops off a cliff, that question is the wall.
+                </p>
+              </div>
+            );
+          })()}
 
           {data.route === 'photo' ? (
           <div className="rounded-xl border border-keeper-hair bg-white">
