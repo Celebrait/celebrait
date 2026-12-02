@@ -32,11 +32,13 @@
 // branches.
 
 import { Switch, Route, Redirect, useLocation } from "wouter";
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { clearStaleChunkGuard } from '@/lib/stale-chunk';
 import { useSeo } from "@/lib/use-seo";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { lazy, Suspense, type ReactNode } from "react";
+import { christmasPhase } from '@shared/christmas';
+import { makeStep } from '@/lib/make-steps';
 import { Loader2 } from "lucide-react";
 import { queryClient } from "./lib/queryClient";
 import { Toaster } from "@/components/ui/toaster";
@@ -91,6 +93,29 @@ const AddressBookFormPage = lazy(() =>
 );
 const StudioRemindersPage = lazy(() => import("@/pages/studio-reminders"));
 const PhotoMakerPage = lazy(() => import('@/pages/photo-maker'));
+/** THE PHOTO AD STARTS ON THE FIRST QUESTION (Aidan 2026-12-02: "Start on
+ *  Who's this card for? not the lander"). The Christmas photo ad lands on
+ *  /photo?occasion=christmas; a visitor from the ad is sent straight on to
+ *  /photo/make with the same query (Christmas already chosen, the utm
+ *  kept), so their first screen is the question, not a page to scroll.
+ *  Ad traffic is known by Meta's own click id (fbclid, on every ad
+ *  click), utm_source=meta, or start=1, so the ad itself needs no edit
+ *  and an organic /photo?occasion=christmas still gets the page. Only
+ *  while Christmas orders are open. "Landed" is counted here, since the
+ *  page that usually counts it never mounts. */
+function photoAdArrival(): boolean {
+  try {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get('occasion') !== 'christmas' || christmasPhase() !== 'open') return false;
+    return q.has('fbclid') || q.has('start') || /^meta/i.test(q.get('utm_source') ?? '');
+  } catch { return false; }
+}
+function PhotoFront() {
+  const [ad] = useState(photoAdArrival);
+  useEffect(() => { if (ad) makeStep('landed', { route: 'photo', occasion: 'christmas' }); }, [ad]);
+  if (ad) return <Redirect to={`/photo/make${window.location.search}`} replace />;
+  return <LandingKeeper />;
+}
 const NewCardPage = lazy(() =>
   import("@/pages/card-maker").then((m) => ({ default: m.NewCardPage })),
 );
@@ -242,7 +267,7 @@ function Router() {
               tell-us — then the two proven pages. The photo LP moved to
               /photo; the three-card doorway answers at /create (and /door2). */}
           <Route path="/" component={HomeRoute} />
-          <Route path="/photo" component={LandingKeeper} />
+          <Route path="/photo" component={PhotoFront} />
           <Route path="/create">
             <MakerRoute>
               <DoorwayBPage />
