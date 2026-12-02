@@ -88,6 +88,15 @@ export async function ensureMakeInsightTables(): Promise<void> {
   }
 }
 
+/** THE RESET (Aidan 2026-12-02: "Reset the /maker stats, we'll run for
+ *  a few days"). Nothing is deleted: every window on this page starts no
+ *  earlier than this moment, so the funnel, the question rows and "what
+ *  people made" read only the quick-box era (box live, name on the card,
+ *  new carousel). Move it to look again from a new start; delete the
+ *  greatest() to see all history. Both routes, one clock. */
+export const MAKER_COUNT_FROM = '2026-12-02T16:20:00Z';
+const since = (days: number) => sql`greatest(now() - ${days} * interval '1 day', ${MAKER_COUNT_FROM}::timestamptz)`;
+
 const occ = (s?: string | null) => (s ?? '').trim().toLowerCase().slice(0, 40) || null;
 
 /** Called by the concepts handler for CUSTOMER sets only (/api/make/*). */
@@ -171,7 +180,7 @@ export function registerMakeInsights(app: Express): void {
         select step, count(*)::int as n,
                count(*) filter (where source = 'meta')::int as from_meta
         from make_steps
-        where created_at >= now() - ${days} * interval '1 day'
+        where created_at >= ${since(days)}
           and (${o}::text is null or occasion = ${o})
           and route is null
         group by step`);
@@ -179,7 +188,7 @@ export function registerMakeInsights(app: Express): void {
         select count(*)::int as n
         from studio_orders so join cards c on c.id = so.card_id
         where so.payment_status = 'paid' and c.source = 'maker'
-          and so.paid_at >= now() - ${days} * interval '1 day'
+          and so.paid_at >= ${since(days)}
           and (${o}::text is null or lower(trim(c.conversation_data->'brief'->>'occasion')) = ${o})`);
       const sets = await db.execute(sql`
         select s.set_id, s.created_at, s.occasion, s.tone, s.recipient, s.interest, s.dislike, s.fronts, s.flagged,
@@ -203,7 +212,7 @@ export function registerMakeInsights(app: Express): void {
           from cards c where c.source = 'maker' and c.conversation_data->'concept'->>'setId' = s.set_id
           order by c.id desc limit 1
         ) fc on true
-        where s.created_at >= now() - ${days} * interval '1 day'
+        where s.created_at >= ${since(days)}
           and (${o}::text is null or s.occasion = ${o})
         order by s.created_at desc
         limit 150`);
@@ -216,7 +225,7 @@ export function registerMakeInsights(app: Express): void {
         select detail as key, count(*)::int as n,
                count(*) filter (where source = 'meta')::int as from_meta
         from make_steps
-        where created_at >= now() - ${days} * interval '1 day'
+        where created_at >= ${since(days)}
           and (${o}::text is null or occasion = ${o})
           and route is null and step = 'answered'
         group by detail
@@ -226,12 +235,12 @@ export function registerMakeInsights(app: Express): void {
         select 'done' as key, count(*)::int as n,
                count(*) filter (where source = 'meta')::int as from_meta
         from make_steps
-        where created_at >= greatest(now() - ${days} * interval '1 day', timestamptz '2026-12-02 00:00:00+00')
+        where created_at >= ${since(days)}
           and (${o}::text is null or occasion = ${o})
           and route is null and step = 'questions'`);
       res.json({
         questions: (answered.rows as Array<{ key: string; n: number; from_meta: number }>).map((r) => ({ key: r.key, n: r.n, fromMeta: r.from_meta })),
-        days, occasion: o, route: 'maker',
+        days, occasion: o, route: 'maker', countFrom: MAKER_COUNT_FROM,
         funnel: [...MAKE_STEPS.map((s) => ({ step: s, n: counts[s]?.n ?? 0, fromMeta: counts[s]?.fromMeta ?? 0 })),
           { step: 'paid', n: (paid.rows[0] as { n: number } | undefined)?.n ?? 0, fromMeta: null }],
         sets: (sets.rows as any[]).map(({ front_image_path, front_image_url, renders, ...r }) => ({
@@ -257,7 +266,7 @@ async function photoInsights(days: number, o: string | null) {
     select step, count(*)::int as n,
            count(*) filter (where source = 'meta')::int as from_meta
     from make_steps
-    where created_at >= now() - ${days} * interval '1 day'
+    where created_at >= ${since(days)}
       and (${o}::text is null or occasion = ${o})
       and route = 'photo'
     group by step`);
@@ -265,7 +274,7 @@ async function photoInsights(days: number, o: string | null) {
     select count(*)::int as n
     from studio_orders so join cards c on c.id = so.card_id
     where so.payment_status = 'paid' and c.source = 'photo'
-      and so.paid_at >= now() - ${days} * interval '1 day'
+      and so.paid_at >= ${since(days)}
       and (${o}::text is null or lower(trim(c.conversation_data->'recipient'->>'occasion')) = ${o})`);
   const made = await db.execute(sql`
     select c.id as card_id, c.created_at, c.status,
@@ -283,7 +292,7 @@ async function photoInsights(days: number, o: string | null) {
            exists (select 1 from studio_orders so where so.card_id = c.id and so.payment_status = 'paid') as paid
     from cards c left join users u on u.id = c.user_id
     where c.source = 'photo'
-      and c.created_at >= now() - ${days} * interval '1 day'
+      and c.created_at >= ${since(days)}
       and (${o}::text is null or lower(trim(c.conversation_data->'recipient'->>'occasion')) = ${o})
       and coalesce(c.conversation_data->'scene'->>'description', '') <> ''
       and coalesce(u.is_admin, false) = false
@@ -292,7 +301,7 @@ async function photoInsights(days: number, o: string | null) {
   const counts: Record<string, { n: number; fromMeta: number }> = {};
   for (const r of steps.rows as Array<{ step: string; n: number; from_meta: number }>) counts[r.step] = { n: r.n, fromMeta: r.from_meta };
   return {
-    days, occasion: o, route: 'photo' as const,
+    days, occasion: o, route: 'photo' as const, countFrom: MAKER_COUNT_FROM,
     funnel: [...PHOTO_STEPS.map((s) => ({ step: s, n: counts[s]?.n ?? 0, fromMeta: counts[s]?.fromMeta ?? 0 })),
       { step: 'paid', n: (paid.rows[0] as { n: number } | undefined)?.n ?? 0, fromMeta: null }],
     sets: [],

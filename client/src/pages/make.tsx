@@ -41,7 +41,7 @@ import { formatMoney, marketId } from '@shared/market';
 import { copyFor } from '@shared/market-copy';
 import type { CropBounds } from '@shared/models/photos';
 import { KeeperHeader } from '@/components/landing/keeper-header';
-import { makeStep } from '@/lib/make-steps';
+import { makeStep, isOwnCheck } from '@/lib/make-steps';
 import { track } from '@/lib/pixel';
 import { CelebrationBackdrop } from '@/pages/hero-scroll-poc';
 
@@ -62,7 +62,7 @@ async function makePost(path: string, body: unknown, attempt = 0): Promise<any> 
   const ceiling = MAKE_TIMEOUT_MS[path.split('/')[0]] ?? 60_000;
   let r: Response;
   try {
-    r = await fetch(`/api/make/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(ceiling) });
+    r = await fetch(`/api/make/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(isOwnCheck() ? { 'X-Own-Check': '1' } : {}) }, body: JSON.stringify(body), signal: AbortSignal.timeout(ceiling) });
   } catch (e: any) {
     const timedOut = e?.name === 'TimeoutError' || e?.name === 'AbortError';
     if (timedOut && attempt === 0 && SILENT_RETRY_ON_TIMEOUT.has(path.split('/')[0])) {

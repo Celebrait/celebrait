@@ -12,8 +12,23 @@ export type MakeStep = 'landed' | 'started' | 'questions' | 'answered' | 'photo'
 
 const sent = new Set<string>();
 
+/** OUR OWN CHECKS stay out of the counts all the way through (2026-12-02).
+ *  ?_noanalytics=1 used to cover only the page it was on: the server reads
+ *  the referer, and the moment the box sent us on to /make the flag was
+ *  gone, so a check's drawn, picked and bought steps (and its set) were
+ *  counted as a customer's. The flag is now kept for the tab's life. */
+const OWN_KEY = 'celebrait:own-check';
+export function isOwnCheck(): boolean {
+  const here = typeof window !== 'undefined' && /[?&]_noanalytics\b/.test(window.location.search);
+  try {
+    if (here) window.sessionStorage.setItem(OWN_KEY, '1');
+    return window.sessionStorage.getItem(OWN_KEY) === '1';
+  } catch { return here; }
+}
+
 /** route: 'photo' for the photo route; omitted = the three-card route. */
 export function makeStep(step: MakeStep, o: { route?: 'photo'; occasion?: string | null; setId?: string | null; detail?: string | null } = {}): void {
+  if (isOwnCheck()) return;
   const key = `${o.route ?? ''}|${step}|${o.setId ?? ''}|${o.detail ?? ''}`;
   if (sent.has(key)) return;
   sent.add(key);

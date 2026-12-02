@@ -201,6 +201,8 @@ async function persistResearchRender(req: Request, frontText: string | undefined
 async function persistMakeRender(req: Request, setId: string | undefined, slot: number | undefined, imageUrl: string | undefined): Promise<void> {
   try {
     if (!(req.originalUrl ?? req.path ?? '').startsWith('/api/make/')) return;
+    // Our own checks (?_noanalytics=1, carried as X-Own-Check) leave no set behind.
+    if (req.get('x-own-check')) return;
     if (!setId || !slot) return;
     if (typeof imageUrl !== 'string' || !imageUrl.startsWith('data:image/') || imageUrl.length > 12_000_000) return;
     const buffer = Buffer.from(imageUrl.replace(/^data:image\/\w+;base64,/, ''), 'base64');
@@ -3197,7 +3199,7 @@ export function registerAdminCardLabRoutes(app: Express): void {
           deal: { shape: c.shape, tone: kid ? 'silly' : cardTone(simpleTone, i), pipeline: 'simple', look },
         }));
         console.log(`[SIMPLE] set ${setId} ${totalMs}ms rounds=${out.meter.rounds} cents=${out.meter.cents.toFixed(2)} flags=${out.violations.length}`);
-        if (req.originalUrl.startsWith('/api/make/')) logMakeSet({
+        if (req.originalUrl.startsWith('/api/make/') && !req.get('x-own-check')) logMakeSet({
           setId, occasion: body.occasion, tone: `${kid ? 'silly' : simpleTone} (simple)`, recipient: body.who, interest: interestText, dislike: body.dislikes,
           fronts: concepts.map((c) => ({ front_text: c.front_text, art_direction: c.art_direction, tone: c.tone })),
           flagged: out.violations, costCents: out.meter.cents,
@@ -3592,7 +3594,7 @@ export function registerAdminCardLabRoutes(app: Express): void {
         }))).catch((e) => console.warn('[CARD-LAB:v2] generation log failed (non-fatal):', e));
         // Customer sets only (/api/make/*): what was typed and what we
         // wrote, for /admin/maker. The lab's own runs stay out.
-        if (req.originalUrl.startsWith('/api/make/')) logMakeSet({
+        if (req.originalUrl.startsWith('/api/make/') && !req.get('x-own-check')) logMakeSet({
           setId, occasion: occKey, tone: body.tone ?? null, recipient: body.who ?? null,
           interest: interestText || null, dislike: body.dislikes?.trim() || null,
           fronts: concepts.map((c, i) => ({ front_text: String(c.front_text ?? ''), art_direction: c.art_direction ? String(c.art_direction) : undefined, tone: mixTones ? mixTones[i] : undefined })),

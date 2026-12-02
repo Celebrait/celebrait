@@ -28,7 +28,7 @@ type PhotoRow = {
    *  side has actually been drawn. */
   front_src: string | null; inside_src: string | null;
 };
-type MakerResponse = { days: number; occasion: string | null; route: 'maker' | 'photo'; funnel: FunnelRow[]; sets: SetRow[]; photoCards?: PhotoRow[];
+type MakerResponse = { days: number; occasion: string | null; route: 'maker' | 'photo'; countFrom?: string; funnel: FunnelRow[]; sets: SetRow[]; photoCards?: PhotoRow[];
   /** Three cards only: how many answered each question (from 2026-12-02). */
   questions?: Array<{ key: string; n: number; fromMeta: number }> };
 
@@ -121,6 +121,13 @@ export default function AdminMakerPage() {
             </button>
           ))}
         </div>
+        {/* The reset (2026-12-02): every window starts no earlier than
+            this, so say so, or "Last 30 days" reads as thirty days. */}
+        {data?.countFrom && (
+          <p className="mt-2 text-xs text-keeper-meta">
+            Counting from {new Date(data.countFrom).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' })}. Earlier activity is kept but not shown.
+          </p>
+        )}
       </div>
 
       {isLoading ? (
