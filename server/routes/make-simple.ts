@@ -25,7 +25,18 @@ import { helperParams } from './admin-card-lab';
 import { logGeneration } from '../prompts/generation-log';
 import { chatUsageCents } from '../prompts/llm-cost';
 
-export type SimpleTone = 'funny' | 'rude' | 'lovely' | 'quirky' | 'silly';
+export type SimpleTone = 'funny' | 'rude' | 'lovely' | 'quirky' | 'silly' | 'mix';
+
+/** ONE OF EACH (Aidan 2026-12-02: "all funny isn't right, one of each is
+ *  best, skip rude"). The quick-idea page asks no tone, so a buyer who
+ *  names none gets a funny greeting, a lovely truth and a quirky title:
+ *  three real choices instead of one joke told three ways. Each tone sits
+ *  on the shape it does best (funny greets, lovely tells the truth that
+ *  lands, quirky labels). Rude is never in the mix; it is only ever asked
+ *  for in words. */
+export const MIX_TONES: SimpleTone[] = ['funny', 'lovely', 'quirky'];
+/** The tone a given card was written in, for the logs and /admin/maker. */
+export const cardTone = (tone: SimpleTone, i: number): SimpleTone => (tone === 'mix' ? MIX_TONES[i] ?? 'funny' : tone);
 export const SIMPLE_SHAPES = ['greeting', 'truth', 'title'] as const;
 export type SimpleShape = (typeof SIMPLE_SHAPES)[number];
 
@@ -88,6 +99,7 @@ const TONES: Record<SimpleTone, string> = {
   rude: 'RUDE. Mate to mate, affectionate abuse. Swear properly and PRINT THE WORD IN FULL: fucking, shit, bollocks, bastard, arse, bloody. Never asterisks, never hints, never "f-word". At least two of the three cards carry a real swear. VOICE: pub energy, the thing you\'d shout across the bar; full sentences, exclamation marks, direct address ("You absolute..."). Rude is the voice, not just the word: the line should still sting with the swear taken out.',
   lovely: 'LOVELY. Make them feel loved, through their thing. This is NOT the funny card with the joke removed: every line is fond, and the fondness is the point. VOICE: warm whole sentences with "you" in them, never clipped fragments ("Every walk is better with you in it." not "Walker. Loved. Always."). The truth is the thing you would thank them for; the title is praise ("Dad. Golfer. Best company in any weather."); the greeting is warm ("Merry Christmas to my favourite walking partner."). Specific beats gushing. No teasing, no moaning jokes, no swearing. Warm, plain, sincere, never soppy.',
   quirky: 'QUIRKY. The world is slightly off. Objects have opinions, the weather takes it personally, odd specifics said with a completely straight face ("Owns four coats. Trusts none of them." / "Blames the wind. The wind denies everything."). VOICE: this is the ONE tone that is deadpan; the dry flat delivery belongs here and nowhere else. Never the line the funny card would write; find the odd angle. The oddness lives in the WORLD around their thing, never in a dig at the thing: quirky is affectionate, and deadpan is not contempt. Small and strange, never slapstick, never Santa. Adult, dry, offbeat. No swearing.',
+  mix: 'ONE OF EACH. The three cards are three different voices, so the buyer gets a real choice; they must not sound like each other. No swearing on any of them.\n- CARD 1, THE GREETING, IS FUNNY: a mate taking the mick, warm and animated, the habit everyone who knows them knows. A real sentence with a turn in it.\n- CARD 2, THE TRUTH, IS LOVELY: make them feel loved THROUGH THEIR THING, and name the thing in the line. A warm whole sentence you would actually say to their face, built on the specific unit of their thing (the mile, the round, the marrow, the walk, the match). The shapes that land: pride ("Proud of every single mile."), nobody-like-you ("Nobody grows a marrow like you, Grandad."), the-best-one-is-with-you ("Best round of the year is the one with you."), and the view from their companion ("Alfie picked the right person."). Use the shape that fits; say it plainly. A line that would fit anyone ("You always turn up.") is the wrong card, and so are "You make [thing] feel [word]" and "[thing] suits you": nobody talks like that. Fond, specific, never soppy, no teasing. This is the card that makes them go quiet for a second.\n- CARD 3, THE TITLE, IS QUIRKY: the world slightly off, said with a straight face, the oddness in the world around their thing and never a dig at them.',
   silly: 'SILLY. Daft and big-hearted, for a child: Santa, elves and reindeer doing THEIR thing, played straight with wonder. VOICE: bouncy, exclamation marks welcome, simple words a child can read aloud. No swearing, nothing sarcastic, nothing knowing, nothing deadpan.',
 };
 
@@ -115,6 +127,11 @@ const EXAMPLES: Record<SimpleTone, { greeting: string[]; truth: string[]; title:
     greeting: ['Merry Christmas. The puddles say hi.', 'Merry Christmas, Dad. The clouds have been informed.'],
     truth: ['Owns four coats. Trusts none of them.', 'Blames the wind. The wind denies everything.'],
     title: ['Walker. Rain\'s favourite person.', 'Dad. Golfer. In talks with the weather.'],
+  },
+  mix: {
+    greeting: ['Merry Christmas, Dad. The course is open, probably.', 'Merry Christmas! Boots by the door, just in case.'],
+    truth: ['Every round is better with you in it, Dad.', 'Alfie picked the right person.'],
+    title: ['Dad. Golfer. In talks with the weather.', 'Walker. Rain\'s favourite person.'],
   },
   silly: {
     greeting: ['Merry Christmas! Santa\'s switched to walking boots.', 'Merry Christmas, Dad! Rudolph\'s caddying.'],
@@ -171,7 +188,7 @@ Return JSON only:
  {"shape":"truth","front_text":"...","art_direction":"...","palette":"...","inside_text":"..."},
  {"shape":"title","front_text":"...","art_direction":"...","palette":"...","inside_text":"..."}
 ]}
-inside_text: one or two plain sentences for the inside, same tone, built from the same world, no sign-off, no name.`;
+inside_text: one or two plain sentences for the inside, in that card's own tone, built from the same world, no sign-off, no name.`;
 }
 
 export function simpleUserPrompt(b: SimpleBrief): string {
@@ -271,11 +288,28 @@ export function simpleVerify(cards: SimpleCard[], b: SimpleBrief, world: string[
     if (XMAS_PUN.test(front)) v.push(`pun: card ${n} puns on a Christmas word; those are the cracker shelf`);
     if (/[—–]/.test(front)) v.push(`dash: card ${n} uses a dash; full stops do the work`);
     if (/\bsmall\b|\btiny\b|\bcaption\b/i.test(String(c.art_direction ?? ''))) v.push(`type: card ${n}'s art direction shrinks the words; they are set big on every card`);
-    if (tone !== 'silly' && PEOPLE.test(String(c.art_direction ?? ''))) v.push(`people: card ${n}'s picture has a person in it; nobody is drawn on these cards. Show the thing in the act with no one there`);
+    // "no people" is the writer obeying, not breaking, the rule: it was
+    // sent for repair on the first one-of-each run (2026-12-02).
+    if (tone !== 'silly' && PEOPLE.test(String(c.art_direction ?? '').replace(/\b(no|without)\s+(people|person|figures?|hands?|faces?|one)\b/gi, ' '))) v.push(`people: card ${n}'s picture has a person in it; nobody is drawn on these cards. Show the thing in the act with no one there`);
     if (String(c.art_direction ?? '').split(/\s+/).length > 32) v.push(`picture: card ${n}'s art direction is a list; one subject, 25 words`);
     if (!FESTIVE.test(String(c.art_direction ?? ''))) v.push(`christmas: card ${n}'s picture has no festive touch; fold one into the subject (frost, snow, lights, a paper hat)`);
     if (labelRe && labelRe.test(front)) v.push(`label: card ${n} writes "${b.who}" on the front; nobody writes that on a card. Address nobody, label what they do`);
   });
+  // THE TITLE IS NOT THE BRIEF. "Cycling. Lycra. Coffee stops." came back
+  // for "My husband. Cycling, lycra, coffee stops." (2026-12-02): every
+  // word the buyer's own, nothing added, so the card tells them what they
+  // just told us. One word from outside the brief is the label earning
+  // its place ("Dad. Golf. Weather office." passes).
+  {
+    const stem = (w: string) => w.slice(0, 5);
+    const said = new Set(`${b.interest} ${b.who} ${b.idea ?? ''} ${called ?? ''}`.toLowerCase().match(/[a-z']+/g)?.map(stem) ?? []);
+    const title = String(cards[2]?.front_text ?? '').toLowerCase().match(/[a-z']+/g)?.filter((w) => !/^(the|and|a|an|of|in|on|his|her|my)$/.test(w)) ?? [];
+    if (title.length >= 2 && title.every((w) => said.has(stem(w)))) v.push(`title: card 3 is the buyer's brief read back ("${cards[2].front_text}"); keep their word, and add one specific from their world they didn't type`);
+  }
+  // One of each: the lovely card drifted to lines that fit anyone ("You
+  // always turn up.", "You bring everyone home.") on the first runs. It
+  // must name their thing, in the buyer's words or their world's.
+  if (tone === 'mix' && subject && cards[1] && !subject.test(String(cards[1].front_text ?? ''))) v.push(`lovely: card 2 could be about anyone ("${cards[1].front_text}"); name their thing in the line`);
   if (tone === 'rude' && sweary < 2) v.push(`rude: only ${sweary} of three fronts carry a real swear, printed in full; at least two must`);
   // ONE VOICE, EVERY SET (Aidan 2026-12-01: "why so deadpan all the time").
   // The title is the fragment card by design; when the truth is ALSO a

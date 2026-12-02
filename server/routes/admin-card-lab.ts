@@ -55,7 +55,7 @@ import { logGeneration } from '../prompts/generation-log';
 import { llmCostCents, chatUsageCents } from '../prompts/llm-cost';
 import { assessCameoRender } from '../photos/analyze';
 import { logMakeSet, logMakeRender } from '../make-insights';
-import { simpleConcepts, SIMPLE_LOOKS, SIMPLE_TYPEFACE, type SimpleBrief, type SimpleTone } from './make-simple';
+import { simpleConcepts, cardTone, SIMPLE_LOOKS, SIMPLE_TYPEFACE, type SimpleBrief, type SimpleTone } from './make-simple';
 
 /** The model every door draws with in production. The three-card route
  *  does NOT read `prompt_active` (that table drives the photo director's
@@ -898,7 +898,7 @@ export const conceptsSchema = z.object({
   /** THE SIMPLE PIPELINE's tone (2026-12-01, lab-only): four tones the
    *  buyer would name, not the engine's. Defaults from `tone` so the
    *  existing chips still work (warm → lovely, cheeky → quirky). */
-  simpleTone: z.enum(['funny', 'rude', 'lovely', 'quirky']).optional(),
+  simpleTone: z.enum(['funny', 'rude', 'lovely', 'quirky', 'mix']).optional(),
   /** The house look for the simple pipeline: flat poster, or the rich
    *  illustrated style the site already draws, held to one subject. */
   simpleLook: z.enum(['poster', 'rich']).optional(),
@@ -3182,13 +3182,13 @@ export function registerAdminCardLabRoutes(app: Express): void {
         const look = body.simpleLook ?? 'poster';
         const out = await simpleConcepts(openai, brief, { slot: ledgerSlot(), signal: gone.signal, timeoutMs: WRITER_TIMEOUT_MS, look });
         const totalMs = Date.now() - setT0;
-        const concepts = out.cards.map((c) => ({
+        const concepts = out.cards.map((c, i) => ({
           angle: c.shape, format: 'hero', front_text: c.front_text, inside_text: c.inside_text,
           // The house look rides in front of every art direction so the
           // renderer draws the set as one range, whatever the writer chose.
           art_direction: `${SIMPLE_LOOKS[look]} ${c.art_direction}`,
-          palette: c.palette, typeface: SIMPLE_TYPEFACE, tone: kid ? 'silly' : simpleTone,
-          deal: { shape: c.shape, tone: kid ? 'silly' : simpleTone, pipeline: 'simple', look },
+          palette: c.palette, typeface: SIMPLE_TYPEFACE, tone: kid ? 'silly' : cardTone(simpleTone, i),
+          deal: { shape: c.shape, tone: kid ? 'silly' : cardTone(simpleTone, i), pipeline: 'simple', look },
         }));
         console.log(`[SIMPLE] set ${setId} ${totalMs}ms rounds=${out.meter.rounds} cents=${out.meter.cents.toFixed(2)} flags=${out.violations.length}`);
         if (req.originalUrl.startsWith('/api/make/')) logMakeSet({

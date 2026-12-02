@@ -22,7 +22,7 @@ import { CropDialog } from '@/components/studio/crop-dialog';
 import { PhotoConsentLine, PhotoTips, readPhotoConsent, rememberPhotoConsent } from '@/components/photo-consent-tips';
 import { likenessNoteForSet, ANALYSIS_GATE_MS, type PhotoSetNote } from '@/lib/photo-likeness';
 import { toast } from '@/hooks/use-toast';
-import { BriefQuestions, readBriefFromSearch, briefToSearch, isBriefComplete, occasionLabelFor, ageOf, isKidBrief, whoPhrase, whoPossessive, VIBE_LABEL, VIBE_SUB, VIBES, MUM_WORD, frontWordOf, briefLanguage, type Brief, type Vibe, type QuestionKey } from '@/components/brief-questions';
+import { BriefQuestions, readBriefFromSearch, briefToSearch, isBriefComplete, occasionLabelFor, ageOf, isKidBrief, whoPhrase, whoPossessive, VIBE_LABEL, VIBE_SUB, VIBES, MUM_WORD, frontWordOf, briefLanguage, ideaTone, type Brief, type Vibe, type QuestionKey } from '@/components/brief-questions';
 import { StepChips, type StepChip } from '@/components/step-chips';
 import { MakeNarration } from '@/components/make-narration';
 import { LeadTimeNotice } from '@/components/lead-time-notice';
@@ -379,7 +379,9 @@ export default function MakePage() {
     const p = setInterval(() => setElapsedS((Date.now() - t0.current) / 1000), 1000);
     return () => clearInterval(p);
   }, [phase]);
-  const narrationInput = useMemo(() => ({ brief, age: ageNum, occasionLabel }), [brief, ageNum, occasionLabel]);
+  // A quick idea is never told its tone back (Aidan 2026-12-02: "no need
+  // to tell them what's funny what's not, just give 3 concepts").
+  const narrationInput = useMemo(() => ({ brief, age: ageNum, occasionLabel, hideTone: freeIdea }), [brief, ageNum, occasionLabel, freeIdea]);
 
   // ── generation ──
   const generate = async (tone: Vibe = brief.vibe) => {
@@ -398,10 +400,12 @@ export default function MakePage() {
       // server's schema and the admin pages read it unchanged; the engine
       // itself reads simpleTone. Under 12 the server plays it silly whatever
       // was chosen, so a kid's Rude tap is harmless, but we still send funny.
-      const simpleTone = isKid && tone === 'rude' ? 'funny' : tone;
+      // A quick idea that names no tone gets one of each (funny, lovely,
+      // quirky); see MIX_TONES in make-simple.ts.
+      const simpleTone = freeIdea && ideaTone(brief.thing) === null ? 'mix' : isKid && tone === 'rude' ? 'funny' : tone;
       const j = await makePost('concepts', {
         occasion: occasionLabel, who: brief.who.trim() || 'Anyone', gender: brief.gender ?? undefined,
-        tone: simpleTone === 'lovely' ? 'warm' : simpleTone === 'quirky' ? 'funny' : simpleTone,
+        tone: simpleTone === 'lovely' ? 'warm' : simpleTone === 'quirky' || simpleTone === 'mix' ? 'funny' : simpleTone,
         simpleTone, simpleLook: 'rich', ...(freeIdea ? { freeIdea: true } : {}),
         // Free composition ALWAYS (Aidan 2026-09-03: "no 50/50 roll") —
         // unset, the engine coin-flips dealt-vs-free formats per set.
@@ -833,7 +837,7 @@ export default function MakePage() {
           <div className="mt-10 flex flex-col items-start gap-3 border-t border-keeper-hair pt-6 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-keeper-meta">None of them quite right?</p>
             <div className="flex flex-wrap gap-3">
-              <button type="button" onClick={() => setAskVibe(true)} className={commit}><Sparkles className="h-4 w-4 text-cta" /> Roll again</button>
+              <button type="button" onClick={() => (freeIdea ? void generate() : setAskVibe(true))} className={commit}><Sparkles className="h-4 w-4 text-cta" /> Roll again</button>
               <button type="button" onClick={() => setPhase('brief')} className="inline-flex items-center gap-2 rounded-full border border-keeper-hair bg-white/70 px-5 py-2.5 text-sm font-medium text-keeper-ink transition-colors hover:border-keeper-gold">Change the details</button>
             </div>
           </div>

@@ -46,20 +46,24 @@ import { makeStep } from '@/lib/make-steps';
 
 
 
-/** One box: what's the card idea? Examples rotate in the placeholder so
- *  an empty box still shows what a good answer looks like. */
+/** One box: what's the card idea? An example rotates in plain sight
+ *  above the box (Aidan 2026-12-02: "a rotating example please so it's
+ *  clear"). It first lived only in the placeholder, which is pale, and
+ *  on a phone is half hidden behind the cursor. */
 const IDEA_EXAMPLES = [
   'My dad. Golf mad, moans about the weather.',
-  'Best mate, West Brom till he dies. Can swear.',
   'Nan and her Yorkshire terrier, Alfie.',
+  'My husband. Cycling, lycra, coffee stops.',
+  'Best mate, West Brom till he dies. Can swear.',
   'My sister. Runs marathons, tells everyone.',
+  'Grandad. The allotment and his marrows.',
   'Mum. Gin and the dog, in that order.',
 ];
 function QuickIdea({ xmas, idea, onType, onGo }: { xmas: boolean; idea: string; onType: (v: string) => void; onGo: () => void }) {
   const [ex, setEx] = useState(0);
   useEffect(() => {
     if (idea) return;
-    const t = window.setInterval(() => setEx((i) => (i + 1) % IDEA_EXAMPLES.length), 3200);
+    const t = window.setInterval(() => setEx((i) => (i + 1) % IDEA_EXAMPLES.length), 3000);
     return () => window.clearInterval(t);
   }, [idea]);
   const ready = idea.trim().length >= 3;
@@ -71,10 +75,14 @@ function QuickIdea({ xmas, idea, onType, onGo }: { xmas: boolean; idea: string; 
       <p className="mt-3 text-[15px] leading-relaxed text-keeper-body">
         Who it&rsquo;s for and what they&rsquo;re like, in your own words. We design three {xmas ? 'Christmas ' : ''}cards from it.
       </p>
+      <p className="mt-4 min-h-[2.75em] text-[15px] leading-snug text-keeper-meta" aria-hidden="true">
+        For example:{' '}
+        <span key={ex} className="text-keeper-ink animate-in fade-in slide-in-from-bottom-1 duration-500 motion-reduce:animate-none">&ldquo;{IDEA_EXAMPLES[ex]}&rdquo;</span>
+      </p>
       <textarea id="quick-idea" value={idea} onChange={(e) => onType(e.target.value.slice(0, 160))} rows={3} maxLength={160}
-        placeholder={IDEA_EXAMPLES[ex]} autoFocus
+        placeholder="Type it the way you'd say it" autoFocus
         onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (ready) onGo(); } }}
-        className="mt-5 block w-full resize-none rounded-2xl border border-keeper-hair bg-white px-4 py-3.5 text-[17px] leading-snug text-keeper-ink placeholder:text-keeper-meta focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30"
+        className="mt-3 block w-full resize-none rounded-2xl border border-keeper-hair bg-white px-4 py-3.5 text-[17px] leading-snug text-keeper-ink placeholder:text-keeper-meta focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30"
         data-testid="quick-idea" />
       <div className="mt-4">
         <button type="button" onClick={onGo} disabled={!ready} className={`${BTN_PRIMARY_LG} disabled:opacity-40`} data-testid="quick-idea-go">

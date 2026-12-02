@@ -265,6 +265,18 @@ const IDEA_WHO: Array<[RegExp, string, 'him' | 'her' | null]> = [
   [/\b(best mate|bestie|best friend|bff)\b/i, 'Best mate', null], [/\b(mate|pal|friend)\b/i, 'Friend', null],
   [/\b(colleague|boss|workmate|coworker)\b/i, 'Colleague', null],
 ];
+/** The tone a quick idea asks for IN WORDS, or null when it names none.
+ *  Null is the common case and means one of each (funny, lovely, quirky)
+ *  on /make (Aidan 2026-12-02: "one of each is best, skip rude"); a
+ *  buyer who writes "can swear" or "something soppy" gets what they
+ *  wrote, on all three. */
+export function ideaTone(text: string): Vibe | null {
+  if (/\b(rude|swear\w*|filthy|sweary|fuck\w*|shit\w*|bollocks|cheeky)\b/i.test(text)) return 'rude';
+  if (/\b(soppy|lovely|sweet|heartfelt|emotional|sentimental|loving|romantic|warm)\b/i.test(text)) return 'lovely';
+  if (/\b(quirky|weird|odd|strange|surreal|dry)\b/i.test(text)) return 'quirky';
+  return null;
+}
+
 export function briefFromIdea(idea: string, occasion: string): Brief {
   const text = idea.trim().slice(0, 160);
   // The earliest relation named wins: people lead with who it's for ("my
@@ -277,10 +289,9 @@ export function briefFromIdea(idea: string, occasion: string): Brief {
   let g = best?.g ?? null;
   if (!g && /\b(she|her|hers)\b/i.test(text)) g = 'her';
   else if (!g && /\b(he|him|his)\b/i.test(text)) g = 'him';
-  // The tone, only when they ask for one in words; Funny otherwise.
-  const vibe: Vibe = /\b(rude|swear\w*|filthy|sweary|fuck\w*|shit\w*|bollocks|cheeky)\b/i.test(text) ? 'rude'
-    : /\b(soppy|lovely|sweet|heartfelt|emotional|sentimental|loving|romantic|warm)\b/i.test(text) ? 'lovely'
-    : /\b(quirky|weird|odd|strange|surreal|dry)\b/i.test(text) ? 'quirky' : 'funny';
+  // The tone field needs a value; /make asks for one of each when the
+  // idea names none (see ideaTone).
+  const vibe: Vibe = ideaTone(text) ?? 'funny';
   const who = best?.who ?? 'Someone else';
   return { ...emptyBrief(), who, gender: g, occasion, vibe, thing: text, front: defaultFront(who, '') };
 }

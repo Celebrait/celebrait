@@ -51,6 +51,8 @@ export interface MakeNarrationInput {
   age: number | null;
   /** The occasion as the page labels it ("Birthday", "40th Birthday", "Anniversary"). */
   occasionLabel: string;
+  /** The quick-idea page: the buyer never chose a tone, so none is read back. */
+  hideTone?: boolean;
 }
 
 /** Act one — reading the brief back, thinking aloud. Every beat names a
@@ -63,7 +65,7 @@ function whoPart(brief: Brief): BeatPart {
   return p === 'them' ? plain('them') : whoIsName(brief) ? name(p) : plain(p);
 }
 
-export function writingBeats({ brief, age, occasionLabel }: MakeNarrationInput): Beat[] {
+export function writingBeats({ brief, age, occasionLabel, hideTone }: MakeNarrationInput): Beat[] {
   const who = brief.who.trim();
   const hasName = whoPhrase(brief) !== 'them';
   const nm = (): BeatPart => whoPart(brief);
@@ -123,7 +125,7 @@ export function writingBeats({ brief, age, occasionLabel }: MakeNarrationInput):
     lovely: [plain('Lovely, not soppy. There’s a line, and we’re staying on the right side of it.')],
     quirky: [plain('Quirky. The world’s slightly off, and we’re keeping a straight face.')],
   };
-  beats.push({ id: 'vibe', parts: vibe[brief.vibe] });
+  if (!hideTone) beats.push({ id: 'vibe', parts: vibe[brief.vibe] });
 
   beats.push({ id: 'write', parts: [plain('Writing three fronts that don’t sound like each other.')] });
   beats.push({ id: 'cut', parts: [plain('Binning anything a card shop would have printed already.')] });
