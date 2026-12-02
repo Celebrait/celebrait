@@ -199,6 +199,11 @@ export default function MakePage() {
   const [brief, setBrief] = useState<Brief>(() => readBriefFromSearch(madeAtOpen ? madeAtOpen.search : typeof window !== 'undefined' ? window.location.search : ''));
   // The doorway finishes the questions and hands over with go=1: no
   // re-asking, straight into the wait.
+  // A free line from the quick-idea page (/create?quick=1): who it's for
+  // and what they're like are inside the words, so the engine reads it as
+  // an idea, not as the answer to "what's their thing?". Read once: the
+  // URL is rewritten after the hand-off.
+  const freeIdea = useRef(typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('idea') === '1').current;
   const autoGo = useRef(!madeAtOpen && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('go') === '1' && isBriefComplete(brief));
   const [phase, setPhase] = useState<Phase>(madeAtOpen ? 'done' : autoGo.current ? 'generating' : 'brief');
   // Funnel (beta): opened the builder; saw a finished card.
@@ -397,7 +402,7 @@ export default function MakePage() {
       const j = await makePost('concepts', {
         occasion: occasionLabel, who: brief.who.trim() || 'Anyone', gender: brief.gender ?? undefined,
         tone: simpleTone === 'lovely' ? 'warm' : simpleTone === 'quirky' ? 'funny' : simpleTone,
-        simpleTone, simpleLook: 'rich',
+        simpleTone, simpleLook: 'rich', ...(freeIdea ? { freeIdea: true } : {}),
         // Free composition ALWAYS (Aidan 2026-09-03: "no 50/50 roll") —
         // unset, the engine coin-flips dealt-vs-free formats per set.
         // ⚠️ memory:false IS THE LOCKED DECISION (Aidan 2026-08-19, schema

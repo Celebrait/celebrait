@@ -17,7 +17,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { Sparkles, Loader2 } from 'lucide-react';
 import { useReducedMotion } from 'framer-motion';
-import { BriefQuestions, readBriefFromSearch, briefToSearch, type Brief } from '@/components/brief-questions';
+import { BriefQuestions, readBriefFromSearch, briefToSearch, briefFromIdea, type Brief } from '@/components/brief-questions';
 import { ShimmerWord } from '@/pages/landing-keeper';
 import { KeeperHeader } from '@/components/landing/keeper-header';
 import { MadeCardsRow } from '@/components/made-cards-row';
@@ -45,6 +45,45 @@ import { makeStep } from '@/lib/make-steps';
 
 
 
+
+/** One box: what's the card idea? Examples rotate in the placeholder so
+ *  an empty box still shows what a good answer looks like. */
+const IDEA_EXAMPLES = [
+  'My dad. Golf mad, moans about the weather.',
+  'Best mate, West Brom till he dies. Can swear.',
+  'Nan and her Yorkshire terrier, Alfie.',
+  'My sister. Runs marathons, tells everyone.',
+  'Mum. Gin and the dog, in that order.',
+];
+function QuickIdea({ xmas, idea, onType, onGo }: { xmas: boolean; idea: string; onType: (v: string) => void; onGo: () => void }) {
+  const [ex, setEx] = useState(0);
+  useEffect(() => {
+    if (idea) return;
+    const t = window.setInterval(() => setEx((i) => (i + 1) % IDEA_EXAMPLES.length), 3200);
+    return () => window.clearInterval(t);
+  }, [idea]);
+  const ready = idea.trim().length >= 3;
+  return (
+    <div className="mt-6 max-w-2xl">
+      <label htmlFor="quick-idea" className={`block text-[clamp(26px,4.4vw,44px)] leading-[1.1] text-balance ${DISPLAY}`}>
+        Tell us the card idea
+      </label>
+      <p className="mt-3 text-[15px] leading-relaxed text-keeper-body">
+        Who it&rsquo;s for and what they&rsquo;re like, in your own words. We design three {xmas ? 'Christmas ' : ''}cards from it.
+      </p>
+      <textarea id="quick-idea" value={idea} onChange={(e) => onType(e.target.value.slice(0, 160))} rows={3} maxLength={160}
+        placeholder={IDEA_EXAMPLES[ex]} autoFocus
+        onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (ready) onGo(); } }}
+        className="mt-5 block w-full resize-none rounded-2xl border border-keeper-hair bg-white px-4 py-3.5 text-[17px] leading-snug text-keeper-ink placeholder:text-keeper-meta focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30"
+        data-testid="quick-idea" />
+      <div className="mt-4">
+        <button type="button" onClick={onGo} disabled={!ready} className={`${BTN_PRIMARY_LG} disabled:opacity-40`} data-testid="quick-idea-go">
+          <Sparkles className="h-4 w-4" /> Design my three cards
+        </button>
+      </div>
+    </div>
+  );
+}
 
 /** The drifting wall — the rack's cards, interleaved across occasions,
  *  duplicated once so the loop is seamless. */
@@ -78,7 +117,15 @@ export default function DoorwayBPage() {
   // rewrites the query string on the first answer, so re-reading it later
   // would silently switch ad mode off mid-flow.
   const [adMode] = useState<boolean>(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('start'));
-  const [started, setStarted] = useState<boolean>(() => brief.who.trim().length > 0 || adMode);
+  // THE QUICK IDEA (Aidan 2026-12-02: "they should just land and have a
+  // screen where they can just quickly type... forget age, forget vibe").
+  // ?quick=1 on the ad link swaps the five questions for one box; taking
+  // it off the link puts the questions back, no deploy. Read once on
+  // arrival like start=1. Counted as 'answered' typing / idea so
+  // /admin/maker can compare it straight against the questions.
+  const [quickMode] = useState<boolean>(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('quick'));
+  const [idea, setIdea] = useState('');
+  const [started, setStarted] = useState<boolean>(() => brief.who.trim().length > 0 || adMode || quickMode);
   // THE CHRISTMAS PAGE (2026-11-18): the Christmas ad lands on
   // /create?occasion=christmas. While Christmas orders are open that link
   // turns this page Christmas: the last order date up top, Christmas
@@ -185,6 +232,17 @@ export default function DoorwayBPage() {
                   <span className="text-[13px] text-keeper-meta">{xmas ? 'Five' : 'Six'} quick questions · 3–5 minutes start to finish</span>
                 </div>
               </>
+            ) : quickMode ? (
+              <QuickIdea xmas={xmas} idea={idea}
+                onType={(v) => { if (!idea && v) makeStep('answered', { occasion: xmas ? 'christmas' : null, detail: 'typing' }); setIdea(v); }}
+                onGo={() => {
+                  const b = briefFromIdea(idea, xmas ? 'christmas' : (brief.occasion || 'birthday'));
+                  makeStep('answered', { occasion: xmas ? 'christmas' : b.occasion, detail: 'idea' });
+                  makeStep('questions', { occasion: xmas ? 'christmas' : b.occasion });
+                  // idea=1 tells /make the thing is a free line with who and
+                  // tone inside it, not an answer to "what's their thing?".
+                  navigate(`/make?${briefToSearch(b)}&idea=1&go=1`);
+                }} />
             ) : (
               /* Get started swaps the copy for the questions, one at a
                  time, in the same place — the wall below never moves. The

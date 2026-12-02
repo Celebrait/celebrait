@@ -39,6 +39,9 @@ export interface SimpleBrief {
   frontWord?: string;     // "Dad" or a name, if they chose one for the front
   tone: SimpleTone;
   kid: boolean;           // under 12 → silly, whatever was chosen
+  /** The buyer's whole free line, from the quick-idea page. `interest` is
+   *  then the subject with the who-words removed, for the checks. */
+  idea?: string;
 }
 
 /** What a card may call them. "Merry Christmas, Friend." shipped on
@@ -176,7 +179,9 @@ export function simpleUserPrompt(b: SimpleBrief): string {
   return [
     `Who it's for: ${b.who} (${g}).`,
     b.frontWord ? `What to call them on the front: ${b.frontWord}.` : '',
-    `Their thing, in the buyer's own words: "${b.interest}".`,
+    b.idea
+      ? `The buyer's idea for the card, in their own words: "${b.idea}". Everything you need is in that line: who it's for, what they love, and any tone they asked for. Give them exactly what they described. That line is the buyer TALKING TO YOU about this person: it is a description, not copy. Never lift a phrase of it onto a front ("till he dies", "golf mad", "can swear"); the cards speak TO the person, in your own words, using their thing's actual name.`
+      : `Their thing, in the buyer's own words: "${b.interest}".`,
     b.dislikes ? `Something they can't stand: "${b.dislikes}".` : '',
     `Occasion: Christmas.`,
   ].filter(Boolean).join('\n');

@@ -902,6 +902,10 @@ export const conceptsSchema = z.object({
   /** The house look for the simple pipeline: flat poster, or the rich
    *  illustrated style the site already draws, held to one subject. */
   simpleLook: z.enum(['poster', 'rich']).optional(),
+  /** The interest is a free line from the quick-idea page ("my dad, golf
+   *  mad, moans about the weather"): who it's for and the tone are inside
+   *  it, so the simple pipeline reads it whole (2026-12-02). */
+  freeIdea: z.boolean().optional(),
   /** ⚠️ CROSS-RUN MEMORY IS A RACK-BUILDING TOOL, NOT A CUSTOMER ONE
    *  (Aidan 2026-08-19: "Why are we excluding when these are for new
    *  users essentially"). The studio excludes lines and motifs used in
@@ -3166,8 +3170,14 @@ export function registerAdminCardLabRoutes(app: Express): void {
       const kid = statedAgeValue !== null && statedAgeValue < 12;
       const simpleTone: SimpleTone = body.simpleTone
         ?? (body.tone === 'warm' ? 'lovely' : body.tone === 'cheeky' ? 'quirky' : body.tone === 'rude' ? 'rude' : 'funny');
-      const brief: SimpleBrief = { who: body.who, gender: body.gender, interest: interestText || 'Christmas', dislikes: body.dislikes?.trim() || undefined,
-        frontWord: body.frontWord?.trim() || undefined, tone: simpleTone, kid };
+      // A free idea keeps the whole line for the writer, and a subject with
+      // the who-words taken out for the referee, so "my dad" is never
+      // mistaken for the thing he loves.
+      const ideaSubject = body.freeIdea
+        ? interestText.replace(/\b(my|our|the|for|a|an|mum|mam|mom|dad|nan|nana|nanny|gran|granny|grandma|grandad|grandpa|wife|husband|hubby|girlfriend|boyfriend|partner|sister|brother|daughter|son|grandson|granddaughter|auntie|aunt|uncle|niece|nephew|cousin|best|mate|bestie|friend|pal|colleague|boss|can|swear|rude|lovely|soppy|quirky|he|she|him|her|his|loves?|likes?|always|who|is|and)\b/gi, ' ').replace(/\s+/g, ' ').trim()
+        : '';
+      const brief: SimpleBrief = { who: body.who, gender: body.gender, interest: (body.freeIdea ? ideaSubject : interestText) || interestText || 'Christmas', dislikes: body.dislikes?.trim() || undefined,
+        frontWord: body.frontWord?.trim() || undefined, tone: simpleTone, kid, idea: body.freeIdea ? interestText : undefined };
       try {
         const look = body.simpleLook ?? 'poster';
         const out = await simpleConcepts(openai, brief, { slot: ledgerSlot(), signal: gone.signal, timeoutMs: WRITER_TIMEOUT_MS, look });

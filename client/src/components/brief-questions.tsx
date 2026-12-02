@@ -211,7 +211,7 @@ export function readBriefFromSearch(search: string): Brief {
     occasion: (q.get('occasion') ?? '').toLowerCase().slice(0, 40),
     age: (q.get('age') ?? '').replace(/\D/g, '').slice(0, 3),
     vibe: vibeFrom(v),
-    thing: (q.get('thing') ?? '').slice(0, 120),
+    thing: (q.get('thing') ?? '').slice(0, 160),
     cant: (q.get('cant') ?? '').slice(0, 60),
     name,
     front: f === 'role' || f === 'name' || f === 'none' || f === 'custom' ? f : defaultFront(who, name),
@@ -245,6 +245,46 @@ export function occasionLabelFor(b: Brief): string {
   return isKnownOccasion(b.occasion) ? getOccasionLabel(b.occasion) : b.occasion.trim();
 }
 /** Enough to generate: who, and a real occasion. */
+/** ── THE QUICK IDEA (Aidan 2026-12-02: "just land and have a screen where
+ *  they can just quickly type... forget age, forget vibe... cut the BS").
+ *  One free line ("my dad, golf mad, moans about the weather") becomes a
+ *  brief the rest of the route already understands: who it's for read out
+ *  of their words, the tone Funny unless they ask for another, and the
+ *  whole line as their thing. Deterministic on purpose: no model call
+ *  before the one that writes the cards. */
+const IDEA_WHO: Array<[RegExp, string, 'him' | 'her' | null]> = [
+  [/\b(mum|mam|mom|mummy|mother)\b/i, 'Mum', 'her'], [/\b(dad|daddy|father)\b/i, 'Dad', 'him'],
+  [/\b(nan|nanna|nana|nanny|gran|granny|grandma)\b/i, 'Nan', 'her'], [/\b(grandad|grandpa|grampa|grandfather)\b/i, 'Grandad', 'him'],
+  [/\b(wife)\b/i, 'Wife', 'her'], [/\b(husband|hubby)\b/i, 'Husband', 'him'],
+  [/\b(girlfriend)\b/i, 'Girlfriend', 'her'], [/\b(boyfriend)\b/i, 'Boyfriend', 'him'], [/\b(partner|other half)\b/i, 'Partner', null],
+  [/\b(sister|sis)\b/i, 'Sister', 'her'], [/\b(brother|bro)\b/i, 'Brother', 'him'],
+  [/\b(daughter)\b/i, 'Daughter', 'her'], [/\b(son)\b/i, 'Son', 'him'],
+  [/\b(granddaughter)\b/i, 'Granddaughter', 'her'], [/\b(grandson)\b/i, 'Grandson', 'him'],
+  [/\b(auntie|aunty|aunt)\b/i, 'Auntie', 'her'], [/\b(uncle)\b/i, 'Uncle', 'him'],
+  [/\b(niece)\b/i, 'Niece', 'her'], [/\b(nephew)\b/i, 'Nephew', 'him'], [/\b(cousin)\b/i, 'Cousin', null],
+  [/\b(best mate|bestie|best friend|bff)\b/i, 'Best mate', null], [/\b(mate|pal|friend)\b/i, 'Friend', null],
+  [/\b(colleague|boss|workmate|coworker)\b/i, 'Colleague', null],
+];
+export function briefFromIdea(idea: string, occasion: string): Brief {
+  const text = idea.trim().slice(0, 160);
+  // The earliest relation named wins: people lead with who it's for ("my
+  // dad, golf mad..."), and anyone mentioned later is part of the story.
+  let best: { at: number; who: string; g: 'him' | 'her' | null } | null = null;
+  for (const [re, who, g] of IDEA_WHO) {
+    const m = re.exec(text);
+    if (m && (best === null || m.index < best.at)) best = { at: m.index, who, g };
+  }
+  let g = best?.g ?? null;
+  if (!g && /\b(she|her|hers)\b/i.test(text)) g = 'her';
+  else if (!g && /\b(he|him|his)\b/i.test(text)) g = 'him';
+  // The tone, only when they ask for one in words; Funny otherwise.
+  const vibe: Vibe = /\b(rude|swear\w*|filthy|sweary|fuck\w*|shit\w*|bollocks|cheeky)\b/i.test(text) ? 'rude'
+    : /\b(soppy|lovely|sweet|heartfelt|emotional|sentimental|loving|romantic|warm)\b/i.test(text) ? 'lovely'
+    : /\b(quirky|weird|odd|strange|surreal|dry)\b/i.test(text) ? 'quirky' : 'funny';
+  const who = best?.who ?? 'Someone else';
+  return { ...emptyBrief(), who, gender: g, occasion, vibe, thing: text, front: defaultFront(who, '') };
+}
+
 export const isBriefComplete = (b: Brief) => b.who.trim().length > 0 && b.occasion.trim().length > 0 && b.occasion !== 'other';
 
 export type QuestionKey = 'who' | 'occasion' | 'age' | 'vibe' | 'interest' | 'dislike' | 'name';

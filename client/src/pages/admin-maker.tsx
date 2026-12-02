@@ -163,6 +163,11 @@ export default function AdminMakerPage() {
               // Zeros show: a question nobody answers is the row that matters.
               // Occasion only when counted (the Christmas page skips it).
               ...QUESTION_ROWS.filter(([k]) => k !== 'occasion' || qs.has(k)).map(([k, label]) => ({ k, label, n: qs.get(k)?.n ?? 0, fromMeta: qs.get(k)?.fromMeta ?? 0 })),
+              // The one-box page (?quick=1 on the ad link), when it has run.
+              ...(qs.has('typing') || qs.has('idea') ? [
+                { k: 'typing', label: 'Quick page: started typing', n: qs.get('typing')?.n ?? 0, fromMeta: qs.get('typing')?.fromMeta ?? 0 },
+                { k: 'idea', label: 'Quick page: sent the idea', n: qs.get('idea')?.n ?? 0, fromMeta: qs.get('idea')?.fromMeta ?? 0 },
+              ] : []),
               ...(done ? [{ k: 'done', label: 'Name, then Design (all done)', n: done.n, fromMeta: done.fromMeta ?? 0 }] : []),
             ];
             const base = landed?.n ?? 0;
