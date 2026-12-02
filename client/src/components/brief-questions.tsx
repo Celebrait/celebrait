@@ -277,6 +277,51 @@ export function ideaTone(text: string): Vibe | null {
   return null;
 }
 
+/** THEIR NAME, when the idea gives one (Aidan 2026-12-02: "Definitely put
+ *  a name if it's mentioned"). "My brother Tom. Fishing..." drew three
+ *  cards and none said Tom: the box had nowhere to put a name, so the
+ *  engine never knew it was one. It goes in as the questions' "Their
+ *  name" answer does, and the engine's own check then holds at least one
+ *  front to it.
+ *  Only where a name sits: straight after the relation ("my brother Tom",
+ *  "best mate, Dave") or leading as "Tom, my brother". Anything else in
+ *  the line is the story: "Nan and her terrier, Alfie" is the dog, "Best
+ *  mate, West Brom" is the club (two capitals in a row = a place or a
+ *  team, never a first name here). A capitalised word is taken unless it
+ *  is an ordinary word that starts a clause; a lower-case one ("my brother
+ *  tom", phone typing) only when it is a common first name, since "my
+ *  brother fishing" must never print Fishing on a card. */
+const NOT_A_NAME = new Set(('the a an and or but who whose which that this he she they him her his hers their it its is was has had does did '
+  + 'loves love likes like lives plays runs always never still just really obsessed mad big huge total proper absolute '
+  + 'golf football rugby cricket fishing running cycling gin wine beer tea coffee dog dogs cat cats christmas xmas birthday '
+  + 'in on at of for from with to by about my our your can cant can\'t will would should could mum dad nan grandad').split(' '));
+const COMMON_NAMES = new Set(('tom thomas dave david dan daniel sam samuel ben benjamin jack james jim jamie joe joseph john jon jonny mark matt matthew mike michael '
+  + 'paul pete peter phil rob robert bob rich richard steve steven stephen chris christopher andy andrew alex adam ali alan alfie archie '
+  + 'charlie harry harrison henry olly oliver ollie george fred freddie leo luke liam lewis kev kevin gary gaz graham ian iain neil nick '
+  + 'nathan noah oscar owen ryan sean shaun simon stuart stu tony toby will william billy craig darren dean jason jake josh joshua karl lee '
+  + 'martin nigel ray ron ronnie roy russ scott terry tim tommy wayne frank ted teddy stan bert ken keith colin derek barry brian '
+  + 'sarah sara kate katie kat emma emily em amy amelia anna hannah hayley holly jess jessica jo joanne jen jenny lucy lou louise laura '
+  + 'lisa liz lizzie beth bethany becky rebecca rachel rach claire clare chloe ellie eleanor ella grace gemma georgia helen jade jane '
+  + 'julie karen kim kirsty leanne lily linda lorraine lydia maddie maisie megan meg mia millie molly nat natalie nicola nikki olivia '
+  + 'pam penny phoebe poppy rose rosie ruby ruth sally sam sophie soph sue susan tash tasha tracy val vicky victoria wendy zoe '
+  + 'ann anne annie bev carol caroline cath catherine charlotte debbie dee diane donna elaine eve evie fiona freya gill gillian '
+  + 'jackie jan janet jean jill joan judy kath kathy maggie margaret mary maureen pat patricia sandra shirley sheila trish').split(' '));
+const RELATION_THEN_NAME = /\b(?:mum|mam|mom|mummy|mother|dad|daddy|father|nan|nanna|nana|nanny|gran|granny|grandma|grandad|grandpa|grampa|grandfather|wife|husband|hubby|girlfriend|boyfriend|partner|other half|sister|sis|brother|bro|daughter|son|granddaughter|grandson|auntie|aunty|aunt|uncle|niece|nephew|cousin|best mate|bestie|best friend|bff|mate|pal|friend|colleague|boss|workmate|coworker)\b,?\s+([A-Za-z][a-z'’]{1,14})(\s+[A-Z][a-z]+)?/;
+export function ideaName(text: string): string | null {
+  const ok = (w: string): string | null => {
+    const bare = w.replace(/['’]s$/i, '');
+    const lower = bare.toLowerCase();
+    if (bare.length < 2 || NOT_A_NAME.has(lower)) return null;
+    if (/^[A-Z]/.test(bare) || COMMON_NAMES.has(lower)) return bare[0].toUpperCase() + bare.slice(1);
+    return null;
+  };
+  const lead = /^\s*([A-Z][a-z'’]{1,14}),?\s+(?:my|our)\b/.exec(text);
+  if (lead) { const n = ok(lead[1]); if (n) return n; }
+  const m = RELATION_THEN_NAME.exec(text);
+  if (!m || m[2]) return null; // "West Brom": two capitals is a place or a team
+  return ok(m[1]);
+}
+
 export function briefFromIdea(idea: string, occasion: string): Brief {
   const text = idea.trim().slice(0, 160);
   // The earliest relation named wins: people lead with who it's for ("my
@@ -293,7 +338,10 @@ export function briefFromIdea(idea: string, occasion: string): Brief {
   // idea names none (see ideaTone).
   const vibe: Vibe = ideaTone(text) ?? 'funny';
   const who = best?.who ?? 'Someone else';
-  return { ...emptyBrief(), who, gender: g, occasion, vibe, thing: text, front: defaultFront(who, '') };
+  // A name they typed goes on the front over the role word: "my dad
+  // Dave" is Dave on the card, as the questions' name answer would be.
+  const name = ideaName(text);
+  return { ...emptyBrief(), who, gender: g, occasion, vibe, thing: text, name: name ?? '', front: name ? 'name' : defaultFront(who, '') };
 }
 
 export const isBriefComplete = (b: Brief) => b.who.trim().length > 0 && b.occasion.trim().length > 0 && b.occasion !== 'other';

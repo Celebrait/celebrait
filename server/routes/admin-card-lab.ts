@@ -3174,7 +3174,13 @@ export function registerAdminCardLabRoutes(app: Express): void {
       // the who-words taken out for the referee, so "my dad" is never
       // mistaken for the thing he loves.
       const ideaSubject = body.freeIdea
-        ? interestText.replace(/\b(my|our|the|for|a|an|mum|mam|mom|dad|nan|nana|nanny|gran|granny|grandma|grandad|grandpa|wife|husband|hubby|girlfriend|boyfriend|partner|sister|brother|daughter|son|grandson|granddaughter|auntie|aunt|uncle|niece|nephew|cousin|best|mate|bestie|friend|pal|colleague|boss|can|swear|rude|lovely|soppy|quirky|he|she|him|her|his|loves?|likes?|always|who|is|and)\b/gi, ' ').replace(/\s+/g, ' ').trim()
+        ? interestText.replace(/\b(my|our|the|for|a|an|mum|mam|mom|dad|nan|nana|nanny|gran|granny|grandma|grandad|grandpa|wife|husband|hubby|girlfriend|boyfriend|partner|sister|brother|daughter|son|grandson|granddaughter|auntie|aunt|uncle|niece|nephew|cousin|best|mate|bestie|friend|pal|colleague|boss|can|swear|rude|lovely|soppy|quirky|he|she|him|her|his|loves?|likes?|always|who|is|and)\b/gi, ' ')
+          // Their name (the quick box sends it as frontWord, 2026-12-02)
+          // is who they are, not their thing: left in, "Nobody does it
+          // like you, Tom." would pass the check that card 2 names the
+          // thing.
+          .replace(body.frontWord?.trim() ? new RegExp(`\\b${body.frontWord.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(['’]s)?\\b`, 'gi') : /$^/, ' ')
+          .replace(/\s+/g, ' ').trim()
         : '';
       const brief: SimpleBrief = { who: body.who, gender: body.gender, interest: (body.freeIdea ? ideaSubject : interestText) || interestText || 'Christmas', dislikes: body.dislikes?.trim() || undefined,
         frontWord: body.frontWord?.trim() || undefined, tone: simpleTone, kid, idea: body.freeIdea ? interestText : undefined };
