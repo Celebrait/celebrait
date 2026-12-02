@@ -151,7 +151,7 @@ export default function AdminMakerPage() {
             <p className="border-t border-keeper-hair px-4 py-2.5 text-xs text-keeper-meta">
               {data.route === 'photo'
                 ? '"Landed" and "Tapped Get started" are counted on /photo (Christmas and everyday). "Front drawn" and "Finished" are counted by the server as each card is drawn. "From Meta" needs utm_source=meta on the ad\'s link.'
-                : '"Landed", "Tapped Get started" and "Answered the questions" are counted on the Christmas page and the everyday /create page. "From Meta" needs utm_source=meta on the ad\'s link. An ad link carrying start=1 opens straight on the questions, so those visitors never press the button: judge them on "Answered the questions", not on "Tapped Get started".'}
+                : '"Landed", "Tapped Get started" and "Answered the questions" are counted on the Christmas page and the everyday /create page. "From Meta" needs utm_source=meta on the ad\'s link. An ad link carrying start=1 opens straight on the questions, so those visitors never press the button: judge them on "Answered the questions", not on "Tapped Get started". From 2 December the Christmas page opens on the quick box for everyone, so Christmas visitors never press the button either: judge them on the Quick page rows below.'}
             </p>
           </div>
 
@@ -167,6 +167,7 @@ export default function AdminMakerPage() {
               ...(qs.has('typing') || qs.has('idea') ? [
                 { k: 'typing', label: 'Quick page: started typing', n: qs.get('typing')?.n ?? 0, fromMeta: qs.get('typing')?.fromMeta ?? 0 },
                 { k: 'idea', label: 'Quick page: sent the idea', n: qs.get('idea')?.n ?? 0, fromMeta: qs.get('idea')?.fromMeta ?? 0 },
+                { k: 'to-questions', label: 'Quick page: chose the questions instead', n: qs.get('to-questions')?.n ?? 0, fromMeta: qs.get('to-questions')?.fromMeta ?? 0 },
               ] : []),
               ...(done ? [{ k: 'done', label: 'Name, then Design (all done)', n: done.n, fromMeta: done.fromMeta ?? 0 }] : []),
             ];

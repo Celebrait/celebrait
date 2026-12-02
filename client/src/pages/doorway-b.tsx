@@ -59,7 +59,7 @@ const IDEA_EXAMPLES = [
   'Grandad. The allotment and his marrows.',
   'Mum. Gin and the dog, in that order.',
 ];
-function QuickIdea({ xmas, idea, onType, onGo }: { xmas: boolean; idea: string; onType: (v: string) => void; onGo: () => void }) {
+function QuickIdea({ xmas, idea, onType, onGo, onQuestions }: { xmas: boolean; idea: string; onType: (v: string) => void; onGo: () => void; onQuestions: () => void }) {
   const [ex, setEx] = useState(0);
   useEffect(() => {
     if (idea) return;
@@ -89,6 +89,11 @@ function QuickIdea({ xmas, idea, onType, onGo }: { xmas: boolean; idea: string; 
           <Sparkles className="h-4 w-4" /> Design my three cards
         </button>
       </div>
+      {/* The way back to the questions, for anyone who'd rather be asked
+          than write it out. Quiet on purpose: the box is the page. */}
+      <button type="button" onClick={onQuestions} className="mt-5 text-[14px] text-keeper-body underline decoration-keeper-hair underline-offset-4 hover:text-keeper-ink hover:decoration-keeper-ink" data-testid="quick-to-questions">
+        Rather answer a few questions?
+      </button>
     </div>
   );
 }
@@ -131,9 +136,6 @@ export default function DoorwayBPage() {
   // it off the link puts the questions back, no deploy. Read once on
   // arrival like start=1. Counted as 'answered' typing / idea so
   // /admin/maker can compare it straight against the questions.
-  const [quickMode] = useState<boolean>(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('quick'));
-  const [idea, setIdea] = useState('');
-  const [started, setStarted] = useState<boolean>(() => brief.who.trim().length > 0 || adMode || quickMode);
   // THE CHRISTMAS PAGE (2026-11-18): the Christmas ad lands on
   // /create?occasion=christmas. While Christmas orders are open that link
   // turns this page Christmas: the last order date up top, Christmas
@@ -148,6 +150,19 @@ export default function DoorwayBPage() {
     return phase === 'off' ? null : phase;
   });
   const xmas = xmasArrival === 'open';
+  // THE QUICK PAGE IS THE CHRISTMAS DEFAULT (Aidan 2026-12-02: "should
+  // we not just make the quick page the default?"). The five questions
+  // drew 37 Meta landings and no starts on the campaign's first day; the
+  // one box drew cards as good as the questions'. So the Christmas page
+  // opens on the box for everyone, the start=1 ad link included, with no
+  // change to the ad. Everyday /create keeps the questions until the box
+  // can tell the occasion and spot a child's age from the words (it
+  // assumes a birthday and an adult today). ?quick=1 still forces the
+  // box anywhere. Settable: "Rather answer a few questions?" swaps to
+  // the questions in place for anyone who wants the control.
+  const [quickMode, setQuickMode] = useState<boolean>(() => xmas || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('quick')));
+  const [idea, setIdea] = useState('');
+  const [started, setStarted] = useState<boolean>(() => brief.who.trim().length > 0 || adMode || quickMode);
   // A short beat between the tap and the first question (Aidan: "a
   // loading spinner in the question area once clicked get started") —
   // the swap is instant, so this is acknowledgement, not waiting: 650ms.
@@ -242,6 +257,7 @@ export default function DoorwayBPage() {
               </>
             ) : quickMode ? (
               <QuickIdea xmas={xmas} idea={idea}
+                onQuestions={() => { makeStep('answered', { occasion: xmas ? 'christmas' : null, detail: 'to-questions' }); setQuickMode(false); }}
                 onType={(v) => { if (!idea && v) makeStep('answered', { occasion: xmas ? 'christmas' : null, detail: 'typing' }); setIdea(v); }}
                 onGo={() => {
                   const b = briefFromIdea(idea, xmas ? 'christmas' : (brief.occasion || 'birthday'));
