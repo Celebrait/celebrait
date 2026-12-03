@@ -68,7 +68,7 @@ export function PhotoArrival({ enabled }: { enabled: boolean }) {
     try { window.sessionStorage.setItem(ARRIVAL_SEEN, '1'); } catch { /* private mode */ }
   };
   if (!offer) return null;
-  const steps = ['Add a photo of them', 'Their name and a scene', `We draw it, ${DRAW_TIME.wholeCard}`];
+  const steps = ['Add a photo of them', 'Describe the scene you want', `We draw it, ${DRAW_TIME.wholeCard}`];
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) close('popclose'); }}>
       <DialogContent className="w-[calc(100%-2rem)] max-w-md gap-0 p-6 sm:p-7" data-testid="photo-arrival">
