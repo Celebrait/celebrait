@@ -36,8 +36,16 @@ const postedHow = () => (copyFor().za ? shipPhrase(undefined, false) : 'posted R
 // Market-aware (shared/pricing + formatMoney): £5.99 in GB, R129 in ZA.
 // With the three-card route parked too (the maker switch, 2026-10-29)
 // the cheapest card on sale is the photo card.
+// CHEAPEST DOOR ON SALE, worked out rather than assumed (2026-12-03): the
+// old ladder (rack < maker < photo) broke when the Christmas photo price
+// (£4.99) undercut the three-card route (£6.99), and Google was told
+// "from £6.99" on /photo and /pricing while we charged £4.99.
 const fromGBP = (rackEnabled: boolean, makerEnabled = true) =>
-  formatMoney(cardPrice(rackEnabled ? 'rack' : makerEnabled ? 'maker' : 'photo'));
+  formatMoney(Math.min(
+    ...(rackEnabled ? [cardPrice('rack')] : []),
+    ...(makerEnabled ? [cardPrice('maker')] : []),
+    cardPrice('photo'),
+  ));
 
 export type PageSeo = {
   /** Route path, no trailing slash (except '/'). */
@@ -83,7 +91,7 @@ const pageSeo = (rackEnabled: boolean, makerEnabled: boolean): PageSeo[] => [
     path: '/create',
     title: 'Why Settle For A Card That’s Anything But All About Them? | Celebrait',
     description:
-      `Tell us who the card is for and we write and illustrate three originals to choose from, about five minutes start to finish. Printed on 280gsm card and ${postedHow()} from ${fromGBP(rackEnabled)}.`,
+      `Tell us who the card is for and we write and illustrate three originals to choose from, about five minutes start to finish. Printed on 280gsm card and ${postedHow()} from ${formatMoney(cardPrice(rackEnabled ? 'rack' : 'maker'))}.`,
   },
   {
     path: '/make',
