@@ -43,7 +43,7 @@ import { getOccasionLabel } from '@/components/studio/scene-presets';
 import { useLocalCardMaker } from '@/hooks/use-local-card-maker';
 import { GuestPhotoContext, useGuestPhotos, getGuestPhotoBlobs, clearGuestPhotos, discardGuestSession, photoThumbSrc } from '@/lib/guest-photos';
 import { CARD_MAKER_STEPS, type CardDraftState } from '@shared/schema';
-import { cardPrice, shippingPrice, DRAW_TIME, photoSaleLine } from '@shared/pricing';
+import { cardPrice, shippingPrice, DRAW_TIME } from '@shared/pricing';
 import { useFirstCardOnUs } from '@/hooks/use-first-card-offer';
 import { formatMoney } from '@shared/market';
 
@@ -257,7 +257,7 @@ export default function PhotoMakerPage() {
           {/* The lead-time notice lives INSIDE the question container
               (Aidan 2026-09-10) — one-off prints, allow a week — so it's
               read with the question, not as page chrome. */}
-          <LeadTimeNotice className="mb-5 sm:mb-6" link={!betaMode} photoSale occasion={state.recipient?.occasion?.trim().toLowerCase()} />
+          <LeadTimeNotice className="mb-5 sm:mb-6" link={!betaMode} occasion={state.recipient?.occasion?.trim().toLowerCase()} />
           <h1 className="mx-auto mb-5 max-w-2xl font-display text-xl font-bold tracking-[-0.015em] text-keeper-ink sm:mb-6 sm:text-2xl">
             {headline(currentStep, state)}
           </h1>
@@ -408,7 +408,6 @@ function GateStep({ state, photos, allReady, authed, beta, error, onEdit, onSign
             ) : (
               <>
                 Printed and posted, a card is {formatMoney(cardPrice('photo'))} plus {formatMoney(shippingPrice())} postage.
-                {photoSaleLine() && <> {photoSaleLine()}</>}
               </>
             )}
           </p>

@@ -74,7 +74,7 @@ import { GestureHints } from '@/components/gesture-hints';
 // The shared kit: display face, hero headline scale, the one primary
 // button. This page kept its own copies, which is how it drifted (2026-09-22).
 import { DISPLAY, H1, BTN_PRIMARY, BTN_PRIMARY_LG } from '@/pages/doorway';
-import { cardPrice, shippingPrice, photoSaleLine } from '@shared/pricing';
+import { cardPrice, shippingPrice } from '@shared/pricing';
 import { useFirstCardOnUs } from '@/hooks/use-first-card-offer';
 import { formatMoney } from '@shared/market';
 import { copyFor } from '@shared/market-copy';
@@ -1598,9 +1598,6 @@ function PriceSection() {
               ? <>Just {formatMoney(shippingPrice())} postage when you save three dates that matter.</>
               : <>Plus {formatMoney(shippingPrice())} postage. Printed, posted, and a free digital link to share.</>}
           </p>
-          {!onUs && photoSaleLine() && (
-            <p className="mt-2 text-[15px] font-semibold text-brand-dark" data-testid="photo-sale-line">{photoSaleLine()}</p>
-          )}
           <div className="mt-7">
             <PrimaryCta large />
           </div>
