@@ -253,7 +253,7 @@ export function RecipientStep({ state, onChange, onAdvance, occasionFixed = fals
       {/* Leading sub-copy — rhythm parity with the other steps (Scene,
           Style, Front, Review all open with a one-line framing note). */}
       <p className="text-sm text-keeper-body">
-        {occasionFixed ? "Their name. That's all we need to start." : "A name and a reason. That's all we need to start."}
+        {occasionFixed ? "Now their name. That's all we need." : "A name and a reason. That's all we need to start."}
       </p>
 
       {/* Name */}

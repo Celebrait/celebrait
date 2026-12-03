@@ -57,6 +57,13 @@ const PUBLIC_STEPS = [
   { id: 'generate', label: 'Generate', locked: true },
 ] as const;
 const GATE = PUBLIC_STEPS.length - 1;
+/** The order the steps are SHOWN in, as indices into PUBLIC_STEPS.
+ *  Christmas ad arrivals get the upload first (Aidan 2026-12-03: "direct
+ *  people to the photo upload page on arrival"): the photo is the product,
+ *  so the first screen shows what this is instead of asking for a name.
+ *  The name comes second; the gate stays last in both orders. */
+const NAME_FIRST = [0, 1, 2, 3, 4] as const;
+const PHOTO_FIRST = [1, 0, 2, 3, 4] as const;
 /** Set when "Sign up to generate" is pressed; the transfer fires once signed in. */
 const PENDING_KEY = 'celebrait:photo-maker:pending';
 
@@ -116,6 +123,10 @@ export default function PhotoMakerPage() {
   const [xmasArrival] = useState(() => seed?.recipient?.occasion === 'christmas' && christmasPhase() === 'open');
   const m = useLocalCardMaker(PUBLIC_STEPS.length, seed as Partial<CardDraftState> | undefined);
   const { state, update, setStep, goNext, goBack, currentStep, furthest } = m;
+  const order = xmasArrival ? PHOTO_FIRST : NAME_FIRST;
+  // Which step is on screen (an index into PUBLIC_STEPS), as opposed to
+  // currentStep, which is the position in the walk.
+  const sid: number = order[currentStep] ?? currentStep;
   const photos = useGuestPhotos();
 
   const ready = (i: number) =>
@@ -130,11 +141,11 @@ export default function PhotoMakerPage() {
   const [, tick] = useState(0);
   const photoCount = state.photos?.photoIds?.length ?? 0;
   useEffect(() => {
-    if (currentStep === 1 && photoCount > 0) {
+    if (sid === 1 && photoCount > 0) {
       const t = setTimeout(() => tick((x) => x + 1), 31_000);
       return () => clearTimeout(t);
     }
-  }, [currentStep, photoCount]);
+  }, [sid, photoCount]);
 
   // ── The transfer: guest card → studio draft → generating ───────────
   const [transfer, setTransfer] = useState<string | null>(null);
@@ -223,7 +234,7 @@ export default function PhotoMakerPage() {
   }, [authLoading, isAuthenticated, search, authOpen]);
 
   const isGate = currentStep === GATE;
-  const canAdvance = ready(currentStep);
+  const canAdvance = ready(sid);
 
   if (transfer) {
     return (
@@ -246,7 +257,7 @@ export default function PhotoMakerPage() {
         </div>
         <div className="mb-6 sm:mb-8">
           <Stepper
-            steps={PUBLIC_STEPS.map((s, index) => ({ id: s.id, label: s.label, index, locked: 'locked' in s && s.locked }))}
+            steps={order.map((k, index) => { const s = PUBLIC_STEPS[k]; return { id: s.id, label: s.label, index, locked: 'locked' in s && s.locked }; })}
             currentStep={currentStep}
             furthestStep={furthest}
             onStepClick={setStep}
@@ -259,10 +270,10 @@ export default function PhotoMakerPage() {
               read with the question, not as page chrome. */}
           <LeadTimeNotice className="mb-5 sm:mb-6" link={!betaMode} occasion={state.recipient?.occasion?.trim().toLowerCase()} />
           <h1 className="mx-auto mb-5 max-w-2xl font-display text-xl font-bold tracking-[-0.015em] text-keeper-ink sm:mb-6 sm:text-2xl">
-            {headline(currentStep, state)}
+            {headline(sid, state)}
           </h1>
 
-          {currentStep === 0 && (
+          {sid === 0 && (
             <RecipientStep
               state={state}
               onChange={update}
@@ -273,9 +284,9 @@ export default function PhotoMakerPage() {
               onAdvance={() => setTimeout(() => { if (isRecipientStepReady(m.stateRef.current)) goNext(); }, 250)}
             />
           )}
-          {currentStep === 1 && <PhotoStep state={state} onChange={update} />}
-          {currentStep === 2 && <SceneStep state={state} onChange={update} guest />}
-          {currentStep === 3 && <FrontStep state={state} onChange={update} />}
+          {sid === 1 && <PhotoStep state={state} onChange={update} />}
+          {sid === 2 && <SceneStep state={state} onChange={update} guest />}
+          {sid === 3 && <FrontStep state={state} onChange={update} />}
           {isGate && (
             <GateStep
               state={state}
@@ -316,9 +327,9 @@ export default function PhotoMakerPage() {
             <Button onClick={() => {
               // /admin/maker, photo route: leaving the name, photo and scene steps.
               const occ = state.recipient?.occasion ?? null;
-              if (currentStep === 0) makeStep('named', { route: 'photo', occasion: occ });
-              if (currentStep === 1) makeStep('photo', { route: 'photo', occasion: occ });
-              if (currentStep === 2) makeStep('scene', { route: 'photo', occasion: occ });
+              if (sid === 0) makeStep('named', { route: 'photo', occasion: occ });
+              if (sid === 1) makeStep('photo', { route: 'photo', occasion: occ });
+              if (sid === 2) makeStep('scene', { route: 'photo', occasion: occ });
               goNext();
             }} disabled={!canAdvance} className="bg-go text-go-foreground hover:bg-go-hover disabled:opacity-50">
               Next <ChevronRight className="ml-1 h-4 w-4" />
