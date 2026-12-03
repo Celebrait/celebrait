@@ -275,12 +275,18 @@ export default function PhotoMakerPage() {
           {/* The lead-time notice lives INSIDE the question container
               (Aidan 2026-09-10) — one-off prints, allow a week — so it's
               read with the question, not as page chrome. */}
-          <LeadTimeNotice className="mb-5 sm:mb-6" link={!betaMode} occasion={state.recipient?.occasion?.trim().toLowerCase()} />
-          {/* The price as an offer on the first screen only (the photo ad
-              lands here and never sees the landing page's price block). */}
-          {currentStep === 0 && !betaMode && (xmasArrival
-            ? <PhotoOfferSlim className="-mt-2 mb-5 sm:-mt-3 sm:mb-6" />
-            : <PhotoOffer className="-mt-2 mb-5 sm:-mt-3 sm:mb-6" />)}
+          {/* CHRISTMAS AD ARRIVALS (Aidan 2026-12-03: "remove this from the
+              flow, point out further along the journey"): the upload screen
+              is just the upload, since the arrival pop-up has already said
+              the date and the price. The order-by note and the price line
+              come back on the next screen (the name, which has room), and
+              the note stays for every step after. */}
+          {!(xmasArrival && currentStep === 0) && (
+            <LeadTimeNotice className="mb-5 sm:mb-6" link={!betaMode} occasion={state.recipient?.occasion?.trim().toLowerCase()} />
+          )}
+          {!betaMode && (xmasArrival
+            ? currentStep === 1 && <PhotoOfferSlim className="-mt-2 mb-5 sm:-mt-3 sm:mb-6" />
+            : currentStep === 0 && <PhotoOffer className="-mt-2 mb-5 sm:-mt-3 sm:mb-6" />)}
           <PhotoArrival enabled={xmasArrival && currentStep === 0 && !betaMode} />
           <h1 className="mx-auto mb-5 max-w-2xl font-display text-xl font-bold tracking-[-0.015em] text-keeper-ink sm:mb-6 sm:text-2xl">
             {headline(sid, state)}
