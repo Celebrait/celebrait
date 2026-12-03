@@ -314,8 +314,9 @@ export default function PhotoMakerPage() {
               <ChevronLeft className="mr-1 h-4 w-4" /> Back
             </Button>
             <Button onClick={() => {
-              // /admin/maker, photo route: leaving the photo and scene steps.
+              // /admin/maker, photo route: leaving the name, photo and scene steps.
               const occ = state.recipient?.occasion ?? null;
+              if (currentStep === 0) makeStep('named', { route: 'photo', occasion: occ });
               if (currentStep === 1) makeStep('photo', { route: 'photo', occasion: occ });
               if (currentStep === 2) makeStep('scene', { route: 'photo', occasion: occ });
               goNext();

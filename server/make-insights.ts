@@ -27,14 +27,18 @@ export const MAKE_STEPS = ['landed', 'started', 'questions', 'drawn', 'picked', 
 /** The photo route's own journey (2026-11-27). 'drawn' and 'finished'
  *  are logged by the generator itself (background-generator.ts), so a
  *  closed tab can't lose them. */
-export const PHOTO_STEPS = ['landed', 'started', 'photo', 'scene', 'generate', 'drawn', 'finished', 'buy'] as const;
+// 'named' (2026-12-03): Next pressed on "Who's this card for?". The
+// Christmas photo ad lands on that screen, skipping Get started, so without
+// it the first rung after "Landed" was "Added a photo" and a visitor who
+// quit at the name looked the same as one who quit at the upload.
+export const PHOTO_STEPS = ['landed', 'started', 'named', 'photo', 'scene', 'generate', 'drawn', 'finished', 'buy'] as const;
 // 'answered' (2026-12-02): one row per question answered on the three-card
 // questions, detail = the question key. "Answered the questions" only
 // counts people who finish all of them, so a visitor who taps Dad and
 // quits at "What's their thing?" looked identical to one who never
 // touched the page (Aidan: about 3% of ad visitors start; is it the ad or
 // the questions?). Not a funnel rung of its own: it is read separately.
-const ALL_STEPS = ['landed', 'started', 'questions', 'answered', 'photo', 'scene', 'generate', 'drawn', 'picked', 'finished', 'buy'] as const;
+const ALL_STEPS = ['landed', 'started', 'questions', 'answered', 'named', 'photo', 'scene', 'generate', 'drawn', 'picked', 'finished', 'buy'] as const;
 export type MakeRoute = 'maker' | 'photo';
 export type MakeStep = (typeof ALL_STEPS)[number];
 

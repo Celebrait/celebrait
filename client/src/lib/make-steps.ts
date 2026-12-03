@@ -8,7 +8,7 @@
 // sendBeacon survives the page navigating away mid-send.
 import { getFirstTouch } from '@/lib/attribution';
 
-export type MakeStep = 'landed' | 'started' | 'questions' | 'answered' | 'photo' | 'scene' | 'generate' | 'drawn' | 'picked' | 'buy';
+export type MakeStep = 'landed' | 'started' | 'questions' | 'answered' | 'named' | 'photo' | 'scene' | 'generate' | 'drawn' | 'picked' | 'buy';
 
 const sent = new Set<string>();
 
