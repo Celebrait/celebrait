@@ -7,9 +7,12 @@
 // "was" price (see CHRISTMAS_PHOTO_PRICE in shared/pricing.ts). Renders
 // nothing once the Christmas price has ended.
 
-import { christmasPhotoOffer, shippingPrice } from '@shared/pricing';
-import { CHRISTMAS_LAST_ORDER_LABEL } from '@shared/christmas';
+import { useState } from 'react';
+import { christmasPhotoOffer, shippingPrice, DRAW_TIME, MAKE_TIME } from '@shared/pricing';
+import { CHRISTMAS_LAST_ORDER_LABEL, christmasOrderLine } from '@shared/christmas';
 import { formatMoney } from '@shared/market';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { makeStep } from '@/lib/make-steps';
 
 export function PhotoOffer({ className = '' }: { className?: string }) {
   const offer = christmasPhotoOffer();
@@ -27,5 +30,84 @@ export function PhotoOffer({ className = '' }: { className?: string }) {
       </p>
       <p className="mt-1 text-[12px] text-keeper-meta">Back to {formatMoney(offer.was)} after {CHRISTMAS_LAST_ORDER_LABEL}.</p>
     </div>
+  );
+}
+
+/** One line, for under the order-by note once the arrival pop-up has said
+ *  the rest (Aidan 2026-12-03: the full box pushed the upload below the
+ *  fold). Still carries its end date beside the struck price. */
+export function PhotoOfferSlim({ className = '' }: { className?: string }) {
+  const offer = christmasPhotoOffer();
+  if (!offer) return null;
+  return (
+    <p className={`text-[13px] leading-snug text-keeper-body ${className}`} data-testid="photo-offer-slim">
+      <s className="text-keeper-meta" aria-label={`Was ${formatMoney(offer.was)}`}>{formatMoney(offer.was)}</s>{' '}
+      <span className="font-bold text-keeper-ink">{formatMoney(offer.now)}</span>{' '}
+      <span className="font-semibold text-brand-dark">Christmas price</span>, back to {formatMoney(offer.was)} after {CHRISTMAS_LAST_ORDER_LABEL}. Design it free, pay only when you post it.
+    </p>
+  );
+}
+
+const ARRIVAL_SEEN = 'celebrait:photo-arrival-seen';
+
+/** THE ARRIVAL POP-UP for Christmas ad visitors (Aidan 2026-12-03, picked
+ *  from three: "pop-up, then upload"). What it is, what it costs, the three
+ *  steps and how long, then one button. Closing it any way (button, X,
+ *  tapping outside, Esc) leaves them on the upload. Once per tab. */
+export function PhotoArrival({ enabled }: { enabled: boolean }) {
+  const [open, setOpen] = useState(() => {
+    if (!enabled || !christmasPhotoOffer()) return false;
+    try { return window.sessionStorage.getItem(ARRIVAL_SEEN) !== '1'; } catch { return true; }
+  });
+  const offer = christmasPhotoOffer();
+  // /admin/maker counts which way they left it: the button, or the X /
+  // outside / Esc.
+  const close = (how: 'popstart' | 'popclose') => {
+    makeStep(how, { route: 'photo', occasion: 'christmas' });
+    setOpen(false);
+    try { window.sessionStorage.setItem(ARRIVAL_SEEN, '1'); } catch { /* private mode */ }
+  };
+  if (!offer) return null;
+  const steps = ['Add a photo of them', 'Their name and a scene', `We draw it, ${DRAW_TIME.wholeCard}`];
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) close('popclose'); }}>
+      <DialogContent className="w-[calc(100%-2rem)] max-w-md gap-0 p-6 sm:p-7" data-testid="photo-arrival">
+        <DialogTitle className="pr-6 font-display text-[24px] font-bold leading-tight tracking-[-0.015em] text-keeper-ink [text-wrap:balance]">
+          Your photo on their Christmas card
+        </DialogTitle>
+        <div className="mt-3 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+          <s className="text-[17px] text-keeper-meta" aria-label={`Was ${formatMoney(offer.was)}`}>{formatMoney(offer.was)}</s>
+          <span className="font-display text-[34px] font-bold leading-none tracking-[-0.02em] text-keeper-ink">{formatMoney(offer.now)}</span>
+          <span className="rounded-full bg-brand-muted px-2.5 py-0.5 text-[12px] font-semibold text-brand-dark">Christmas price</span>
+        </div>
+        <p className="mt-1 text-[13px] text-keeper-body">Plus {formatMoney(shippingPrice())} postage.</p>
+
+        <ol className="mt-5 grid gap-2.5">
+          {steps.map((s, i) => (
+            <li key={s} className="flex items-center gap-3 text-[15px] text-keeper-ink">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-muted text-[12px] font-bold text-brand-dark">{i + 1}</span>
+              {s}
+            </li>
+          ))}
+        </ol>
+
+        <DialogDescription className="mt-5 text-[14px] leading-snug text-keeper-body">
+          About {MAKE_TIME.photo}, start to finish. <span className="font-semibold text-keeper-ink">Design it free. Pay only when you post it.</span>
+        </DialogDescription>
+
+        <button
+          type="button"
+          onClick={() => close('popstart')}
+          className="mt-5 w-full rounded-full bg-brand px-5 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-brand-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+          data-testid="photo-arrival-start"
+        >
+          Start with a photo
+        </button>
+
+        <p className="mt-3 text-center text-[12px] text-keeper-meta">
+          {christmasOrderLine()} The price goes back to {formatMoney(offer.was)} after that.
+        </p>
+      </DialogContent>
+    </Dialog>
   );
 }

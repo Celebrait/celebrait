@@ -68,6 +68,7 @@ import {
 import type { CardDraftState, PhotoMode } from '@shared/schema';
 import type { CropBounds, Photo } from '@shared/models/photos';
 import { useIsGuestPhotos, useGuestPhotos, guestUpload, photoThumbSrc } from '@/lib/guest-photos';
+import { makeStep } from '@/lib/make-steps';
 import { likenessNoteForSet, analysisBlocking } from '@/lib/photo-likeness';
 
 interface PhotoStepProps {
@@ -478,12 +479,23 @@ export function PhotoStep({ state, onChange, editIntent = false }: PhotoStepProp
   // swapping a photo has already read this.
   const [briefingOpen, setBriefingOpen] = useState(false);
 
+  // /admin/maker, photo route (Aidan 2026-12-03: "lets get tracking the
+  // buttons as well"): each tap on the way to a photo, so a drop between
+  // "landed" and "Added a photo" can be pinned to the button, the tips
+  // sheet, the phone's own picker, or the crop and check. Public maker
+  // only (guest photos): the signed-in studio uses this step too and is
+  // not part of the ad's funnel.
+  const occ = state.recipient?.occasion?.trim().toLowerCase() || null;
+  const count = (step: 'uploadtap' | 'picker' | 'chosen') => { if (guest) makeStep(step, { route: 'photo', occasion: occ }); };
+
   const triggerFilePicker = () => {
     if (atMax) return;
+    count('uploadtap');
     setBriefingOpen(true);
   };
 
   const proceedToPicker = () => {
+    count('picker');
     setBriefingOpen(false);
     fileInputRef.current?.click();
   };
@@ -590,6 +602,7 @@ export function PhotoStep({ state, onChange, editIntent = false }: PhotoStepProp
     const files = Array.from(e.target.files ?? []);
     e.target.value = '';
     if (files.length === 0) return;
+    count('chosen');
 
     // Validate — keep the good ones, toast the rejects so the user knows
     // why they went missing.

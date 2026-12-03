@@ -31,14 +31,19 @@ export const MAKE_STEPS = ['landed', 'started', 'questions', 'drawn', 'picked', 
 // Christmas photo ad lands on that screen, skipping Get started, so without
 // it the first rung after "Landed" was "Added a photo" and a visitor who
 // quit at the name looked the same as one who quit at the upload.
-export const PHOTO_STEPS = ['landed', 'started', 'named', 'photo', 'scene', 'generate', 'drawn', 'finished', 'buy'] as const;
+// 'popstart'/'popclose' (the Christmas arrival pop-up's two exits) and
+// 'uploadtap'/'picker'/'chosen' (Upload photos tapped, past the photo tips
+// into the phone's picker, a photo actually chosen), 2026-12-03: the taps
+// between landing and "Added a photo", so a drop can be pinned to one.
+// The photo rungs sit before 'named' because the ad now asks the photo first.
+export const PHOTO_STEPS = ['landed', 'started', 'popstart', 'popclose', 'uploadtap', 'picker', 'chosen', 'photo', 'named', 'scene', 'generate', 'drawn', 'finished', 'buy'] as const;
 // 'answered' (2026-12-02): one row per question answered on the three-card
 // questions, detail = the question key. "Answered the questions" only
 // counts people who finish all of them, so a visitor who taps Dad and
 // quits at "What's their thing?" looked identical to one who never
 // touched the page (Aidan: about 3% of ad visitors start; is it the ad or
 // the questions?). Not a funnel rung of its own: it is read separately.
-const ALL_STEPS = ['landed', 'started', 'questions', 'answered', 'named', 'photo', 'scene', 'generate', 'drawn', 'picked', 'finished', 'buy'] as const;
+const ALL_STEPS = ['landed', 'started', 'questions', 'answered', 'named', 'popstart', 'popclose', 'uploadtap', 'picker', 'chosen', 'photo', 'scene', 'generate', 'drawn', 'picked', 'finished', 'buy'] as const;
 export type MakeRoute = 'maker' | 'photo';
 export type MakeStep = (typeof ALL_STEPS)[number];
 

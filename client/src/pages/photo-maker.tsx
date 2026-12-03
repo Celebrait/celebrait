@@ -24,7 +24,7 @@ import { friendlyError } from '@/lib/friendly-error';
 import { Link, useLocation, useSearch } from 'wouter';
 import { ChevronLeft, ChevronRight, Loader2, Sparkles } from 'lucide-react';
 import { LeadTimeNotice } from '@/components/lead-time-notice';
-import { PhotoOffer } from '@/components/photo-offer';
+import { PhotoOffer, PhotoOfferSlim, PhotoArrival } from '@/components/photo-offer';
 import { Stepper } from '@/components/studio/stepper';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/hooks/use-toast';
@@ -278,7 +278,10 @@ export default function PhotoMakerPage() {
           <LeadTimeNotice className="mb-5 sm:mb-6" link={!betaMode} occasion={state.recipient?.occasion?.trim().toLowerCase()} />
           {/* The price as an offer on the first screen only (the photo ad
               lands here and never sees the landing page's price block). */}
-          {currentStep === 0 && !betaMode && <PhotoOffer className="-mt-2 mb-5 sm:-mt-3 sm:mb-6" />}
+          {currentStep === 0 && !betaMode && (xmasArrival
+            ? <PhotoOfferSlim className="-mt-2 mb-5 sm:-mt-3 sm:mb-6" />
+            : <PhotoOffer className="-mt-2 mb-5 sm:-mt-3 sm:mb-6" />)}
+          <PhotoArrival enabled={xmasArrival && currentStep === 0 && !betaMode} />
           <h1 className="mx-auto mb-5 max-w-2xl font-display text-xl font-bold tracking-[-0.015em] text-keeper-ink sm:mb-6 sm:text-2xl">
             {headline(sid, state)}
           </h1>
