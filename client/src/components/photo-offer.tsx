@@ -73,7 +73,8 @@ export function PhotoArrival({ enabled }: { enabled: boolean }) {
     <Dialog open={open} onOpenChange={(o) => { if (!o) close('popclose'); }}>
       <DialogContent className="w-[calc(100%-2rem)] max-w-md gap-0 p-6 sm:p-7" data-testid="photo-arrival">
         <DialogTitle className="pr-6 font-display text-[24px] font-bold leading-tight tracking-[-0.015em] text-keeper-ink [text-wrap:balance]">
-          Your photo on their Christmas card
+          {/* Aidan's words, 2026-12-03. Keep as written. */}
+          Design them an Unbinnable Christmas Card
         </DialogTitle>
         <div className="mt-3 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
           <s className="text-[17px] text-keeper-meta" aria-label={`Was ${formatMoney(offer.was)}`}>{formatMoney(offer.was)}</s>
