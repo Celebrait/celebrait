@@ -103,17 +103,30 @@ const PhotoMakerPage = lazy(() => import('@/pages/photo-maker'));
  *  and an organic /photo?occasion=christmas still gets the page. Only
  *  while Christmas orders are open. "Landed" is counted here, since the
  *  page that usually counts it never mounts. */
-function photoAdArrival(): boolean {
+/** 2026-12-03 (Aidan: "just update the current page to start from where
+ *  we want it"): rather than asking for a new ad link, ANY Christmas
+ *  arrival on /photo goes to the upload: occasion=christmas on its own is
+ *  enough now (no internal link carries it, so it only comes from the ad
+ *  or a shared ad link, and an ad PREVIEW has no fbclid), and so is any
+ *  Meta click (fbclid / utm_source=meta / start) even if the ad's link
+ *  lost the occasion, since the Christmas photo ad is the only photo ad
+ *  running. Those get occasion=christmas added so the maker opens photo
+ *  first with Christmas chosen. Plain /photo (organic, SEO) still gets the
+ *  landing page. Only while Christmas orders are open. */
+function photoAdArrival(): string | null {
   try {
     const q = new URLSearchParams(window.location.search);
-    if (q.get('occasion') !== 'christmas' || christmasPhase() !== 'open') return false;
-    return q.has('fbclid') || q.has('start') || /^meta/i.test(q.get('utm_source') ?? '');
-  } catch { return false; }
+    if (christmasPhase() !== 'open') return null;
+    const meta = q.has('fbclid') || q.has('start') || /^meta/i.test(q.get('utm_source') ?? '');
+    if (q.get('occasion') !== 'christmas' && !meta) return null;
+    q.set('occasion', 'christmas');
+    return `/photo/make?${q.toString()}`;
+  } catch { return null; }
 }
 function PhotoFront() {
-  const [ad] = useState(photoAdArrival);
-  useEffect(() => { if (ad) makeStep('landed', { route: 'photo', occasion: 'christmas' }); }, [ad]);
-  if (ad) return <Redirect to={`/photo/make${window.location.search}`} replace />;
+  const [to] = useState(photoAdArrival);
+  useEffect(() => { if (to) makeStep('landed', { route: 'photo', occasion: 'christmas' }); }, [to]);
+  if (to) return <Redirect to={to} replace />;
   return <LandingKeeper />;
 }
 const NewCardPage = lazy(() =>
