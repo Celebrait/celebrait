@@ -98,7 +98,10 @@ export async function ensureMakeInsightTables(): Promise<void> {
  *  people made" read only the quick-box era (box live, name on the card,
  *  new carousel). Move it to look again from a new start; delete the
  *  greatest() to see all history. Both routes, one clock. */
-export const MAKER_COUNT_FROM = '2026-12-02T16:20:00Z';
+// Moved to 2026-12-03 14:15 UTC (Aidan: "this needs proper tracking now,
+// start from scratch"): the photo ad now links straight to the upload
+// page, at £4.99, with the three-card ad paused. Earlier rows are kept.
+export const MAKER_COUNT_FROM = '2026-12-03T14:15:00Z';
 const since = (days: number) => sql`greatest(now() - ${days} * interval '1 day', ${MAKER_COUNT_FROM}::timestamptz)`;
 
 const occ = (s?: string | null) => (s ?? '').trim().toLowerCase().slice(0, 40) || null;

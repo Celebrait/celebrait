@@ -121,6 +121,12 @@ export default function PhotoMakerPage() {
   // step carries the last order date the landing page used to show.
   // Read once on arrival, like the seed.
   const [xmasArrival] = useState(() => seed?.recipient?.occasion === 'christmas' && christmasPhase() === 'open');
+  // /admin/maker "Landed" for people who arrive HERE directly (Aidan
+  // 2026-12-03: the photo ad now links straight to /photo/make, not via
+  // /photo). makeStep dedupes per page load, so someone who came through
+  // /photo (where landing-keeper and the ad redirect already counted them)
+  // isn't counted twice.
+  useEffect(() => { makeStep('landed', { route: 'photo', occasion: seed?.recipient?.occasion?.trim().toLowerCase() || null }); }, [seed]);
   const m = useLocalCardMaker(PUBLIC_STEPS.length, seed as Partial<CardDraftState> | undefined);
   const { state, update, setStep, goNext, goBack, currentStep, furthest } = m;
   const order = xmasArrival ? PHOTO_FIRST : NAME_FIRST;
