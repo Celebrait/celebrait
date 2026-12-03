@@ -22,7 +22,7 @@
 // Gallery dialogs use the hero card as a stand-in until D1–6 land.
 
 import { makeStep } from '@/lib/make-steps';
-import { christmasPhase } from '@shared/christmas';
+import { christmasPhase, CHRISTMAS_LAST_ORDER_LABEL } from '@shared/christmas';
 import { LeadTimeNotice } from '@/components/lead-time-notice';
 import { lazy, Suspense, useEffect, useRef, useState, type TouchEvent as ReactTouchEvent } from 'react';
 import { createPortal } from 'react-dom';
@@ -74,7 +74,7 @@ import { GestureHints } from '@/components/gesture-hints';
 // The shared kit: display face, hero headline scale, the one primary
 // button. This page kept its own copies, which is how it drifted (2026-09-22).
 import { DISPLAY, H1, BTN_PRIMARY, BTN_PRIMARY_LG } from '@/pages/doorway';
-import { cardPrice, shippingPrice } from '@shared/pricing';
+import { cardPrice, shippingPrice, christmasPhotoOffer } from '@shared/pricing';
 import { useFirstCardOnUs } from '@/hooks/use-first-card-offer';
 import { formatMoney } from '@shared/market';
 import { copyFor } from '@shared/market-copy';
@@ -1548,6 +1548,7 @@ function ObjectSection() {
 function PriceSection() {
   // The launch offer (2026-11-06): the first card on us while it's open.
   const onUs = useFirstCardOnUs();
+  const xmasOffer = christmasPhotoOffer();
   return (
     <section id="price" className="scroll-mt-32 px-6 pb-16 pt-2 md:pb-28 md:pt-0">
       {/* THE OFFER, AS THE PAGE'S LEAD ITEM (Aidan 2026-11-12: "does this
@@ -1586,6 +1587,12 @@ function PriceSection() {
             <span className={`text-[clamp(76px,13vw,136px)] leading-[0.95] ${DISPLAY}`}>
               {onUs ? 'Free' : formatMoney(cardPrice('photo'))}
             </span>
+            {!onUs && xmasOffer && (
+              <span className="text-[clamp(22px,3.4vw,34px)] text-keeper-meta">
+                <span className="sr-only">Was </span>
+                <s>{formatMoney(xmasOffer.was)}</s>
+              </span>
+            )}
             {onUs && (
               <span className="text-[clamp(22px,3.4vw,34px)] text-keeper-meta">
                 <span className="sr-only">Normally </span>
@@ -1598,6 +1605,13 @@ function PriceSection() {
               ? <>Just {formatMoney(shippingPrice())} postage when you save three dates that matter.</>
               : <>Plus {formatMoney(shippingPrice())} postage. Printed, posted, and a free digital link to share.</>}
           </p>
+          {/* The struck price always travels with its end (shared/pricing.ts
+              CHRISTMAS_PHOTO_PRICE): that is what keeps it honest. */}
+          {!onUs && xmasOffer && (
+            <p className="mt-2 text-[15px] font-semibold text-brand-dark" data-testid="photo-offer-line">
+              Christmas price. Back to {formatMoney(xmasOffer.was)} after {CHRISTMAS_LAST_ORDER_LABEL}.
+            </p>
+          )}
           <div className="mt-7">
             <PrimaryCta large />
           </div>

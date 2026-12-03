@@ -19,11 +19,12 @@
 import { occasionLabelMid } from '@/lib/occasion-label';
 import { makeStep } from '@/lib/make-steps';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { christmasPhase } from '@shared/christmas';
+import { christmasPhase, CHRISTMAS_LAST_ORDER_LABEL } from '@shared/christmas';
 import { friendlyError } from '@/lib/friendly-error';
 import { Link, useLocation, useSearch } from 'wouter';
 import { ChevronLeft, ChevronRight, Loader2, Sparkles } from 'lucide-react';
 import { LeadTimeNotice } from '@/components/lead-time-notice';
+import { PhotoOffer } from '@/components/photo-offer';
 import { Stepper } from '@/components/studio/stepper';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/hooks/use-toast';
@@ -43,7 +44,7 @@ import { getOccasionLabel } from '@/components/studio/scene-presets';
 import { useLocalCardMaker } from '@/hooks/use-local-card-maker';
 import { GuestPhotoContext, useGuestPhotos, getGuestPhotoBlobs, clearGuestPhotos, discardGuestSession, photoThumbSrc } from '@/lib/guest-photos';
 import { CARD_MAKER_STEPS, type CardDraftState } from '@shared/schema';
-import { cardPrice, shippingPrice, DRAW_TIME } from '@shared/pricing';
+import { cardPrice, shippingPrice, DRAW_TIME, christmasPhotoOffer, CARD_PRICES_GBP } from '@shared/pricing';
 import { useFirstCardOnUs } from '@/hooks/use-first-card-offer';
 import { formatMoney } from '@shared/market';
 
@@ -275,6 +276,9 @@ export default function PhotoMakerPage() {
               (Aidan 2026-09-10) — one-off prints, allow a week — so it's
               read with the question, not as page chrome. */}
           <LeadTimeNotice className="mb-5 sm:mb-6" link={!betaMode} occasion={state.recipient?.occasion?.trim().toLowerCase()} />
+          {/* The price as an offer on the first screen only (the photo ad
+              lands here and never sees the landing page's price block). */}
+          {currentStep === 0 && !betaMode && <PhotoOffer className="-mt-2 mb-5 sm:-mt-3 sm:mb-6" />}
           <h1 className="mx-auto mb-5 max-w-2xl font-display text-xl font-bold tracking-[-0.015em] text-keeper-ink sm:mb-6 sm:text-2xl">
             {headline(sid, state)}
           </h1>
@@ -425,6 +429,7 @@ function GateStep({ state, photos, allReady, authed, beta, error, onEdit, onSign
             ) : (
               <>
                 Printed and posted, a card is {formatMoney(cardPrice('photo'))} plus {formatMoney(shippingPrice())} postage.
+                {christmasPhotoOffer() && <> That’s the Christmas price, back to {formatMoney(CARD_PRICES_GBP.photo)} after {CHRISTMAS_LAST_ORDER_LABEL}.</>}
               </>
             )}
           </p>

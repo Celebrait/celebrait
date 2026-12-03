@@ -428,16 +428,11 @@ export const CARD_PRICES_GBP: Record<CardSource, number> = {
   rack: 499,   // pre-made stock, no generation spend — parked (/admin/site)
   maker: 699,  // written and drawn for them (~£0.21 of tokens)
   // Was £6.99 until 2026-11-11, cut to £4.99 to match The Card Studio,
-  // back at £6.99 from 2026-11-27 (see the sum above), and £4.99 again
-  // from 2026-12-03 as the standing price (Aidan: "just show discounted
-  // all time, no dates"), after two days of Christmas ad visitors and no
-  // starts. It is THE price, not a sale: never show a struck-through or
-  // "was" £6.99 next to it. A permanent "was" price that isn't the real
-  // price is a misleading reference price under UK consumer law (DMCC
-  // Act 2024 / CMA pricing guidance). At £4.99 an order leaves about
-  // £3.50 before ad spend (the sum above).
+  // back at £6.99 from 2026-11-27 (see the sum above). This is the LIST
+  // price. While Christmas orders are open a photo card sells at
+  // CHRISTMAS_PHOTO_PRICE instead (cardPrice below).
   // client/index.html's JSON-LD states this price by hand; keep in step.
-  photo: 499,
+  photo: 699,
 };
 
 /** The GBP price (minor units) of a card from a given door. Unknown or
@@ -559,7 +554,36 @@ export function cardPrices(m: MarketId = marketId()): Readonly<Record<CardSource
  *  fall back to `photo` (an unlabelled row is a photo row). */
 export function cardPrice(source: string | null | undefined, m: MarketId = marketId()): number {
   const table = pricesFor(m).card;
-  return table[(source ?? 'photo') as CardSource] ?? table.photo;
+  const key = ((source ?? 'photo') in table ? (source ?? 'photo') : 'photo') as CardSource;
+  // The Christmas price moves the photo price everywhere at once: every
+  // screen, both checkouts and the server's Stripe charge come through here.
+  if (m === 'GB' && key === 'photo' && christmasPhase() === 'open') return CHRISTMAS_PHOTO_PRICE;
+  return table[key];
+}
+
+/** CHRISTMAS PRICE ON PHOTO CARDS (Aidan 2026-12-03). £4.99 while
+ *  Christmas orders are open (christmasPhase() === 'open', i.e. up to and
+ *  including Monday 14 December, the same clock as the "Order by" line),
+ *  then back to the £6.99 list price on its own. GB photo cards only;
+ *  three-card stays £6.99, postage unchanged.
+ *
+ *  WHY IT ENDS, AND WHY THE STRIKETHROUGH SAYS WHEN: Aidan wanted £6.99
+ *  crossed out. A struck-out "was" price must be genuine under the DMCC
+ *  Act 2024 and the CMA's pricing guidance, and the photo price was £4.99
+ *  from 11 to 27 November with only six days at £6.99 since. A permanent
+ *  strikethrough would be a misleading reference price. Framed as a
+ *  Christmas price that genuinely returns to £6.99 after the last order
+ *  date, and saying so next to the struck price, it is an honest
+ *  comparison with the price that follows. So: the "Back to £6.99 after
+ *  ..." line always travels with the strikethrough, and if Aidan decides
+ *  to keep £4.99 after Christmas, the strikethrough has to go with it.
+ *  Offered the choice on 2026-12-03 he picked this framing. */
+export const CHRISTMAS_PHOTO_PRICE = 499;
+
+/** The Christmas offer on photo cards right now, or null. */
+export function christmasPhotoOffer(m: MarketId = marketId()): { now: number; was: number } | null {
+  if (m !== 'GB' || christmasPhase() !== 'open') return null;
+  return { now: CHRISTMAS_PHOTO_PRICE, was: CARD_PRICES_GBP.photo };
 }
 
 
@@ -626,7 +650,13 @@ export function envelopeStickerPrice(
  *  for crawlers: the photo card ("price": "6.99") and postage ("value":
  *  "2.95"). Rewrite them to the active market's. A no-op in GB. */
 export function marketizeShellPrices(html: string, m: MarketId = marketId()): string {
-  if (m === 'GB') return html;
+  // client/index.html states the photo LIST price by hand; while the
+  // Christmas price runs, Google should see the price people are charged.
+  if (m === 'GB') {
+    const now = cardPrice('photo', 'GB');
+    const list = CARD_PRICES_GBP.photo;
+    return now === list ? html : html.replace(new RegExp(`("price":\\s*")${(list / 100).toFixed(2).replace('.', '\\.')}(")`, 'g'), `$1${(now / 100).toFixed(2)}$2`);
+  }
   const major = (minor: number) => (minor / 100).toFixed(2);
   const esc = (s: string) => s.replace('.', '\\.');
   const gbT = transitWorkingDays('GB');
@@ -637,7 +667,7 @@ export function marketizeShellPrices(html: string, m: MarketId = marketId()): st
       new RegExp(`("transitTime":\\s*\\{[^}]*?"minValue":\\s*)${gbT.min}(,[^}]*?"maxValue":\\s*)${gbT.max}\\b`),
       `$1${t.min}$2${t.max}`,
     )
-    .replace(new RegExp(`("price":\\s*")${esc(major(cardPrice('photo', 'GB')))}(")`, 'g'), `$1${major(cardPrice('photo', m))}$2`)
+    .replace(new RegExp(`("price":\\s*")${esc(major(CARD_PRICES_GBP.photo))}(")`, 'g'), `$1${major(cardPrice('photo', m))}$2`)
     .replace(new RegExp(`("value":\\s*")${esc(major(shippingPrice(DEFAULT_SHIPPING_TIER, 'GB')))}(")`, 'g'), `$1${major(shippingPrice(DEFAULT_SHIPPING_TIER, m))}$2`);
 }
 
