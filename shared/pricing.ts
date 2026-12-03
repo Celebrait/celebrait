@@ -553,7 +553,42 @@ export function cardPrices(m: MarketId = marketId()): Readonly<Record<CardSource
  *  fall back to `photo` (an unlabelled row is a photo row). */
 export function cardPrice(source: string | null | undefined, m: MarketId = marketId()): number {
   const table = pricesFor(m).card;
-  return table[(source ?? 'photo') as CardSource] ?? table.photo;
+  const key = ((source ?? 'photo') in table ? (source ?? 'photo') : 'photo') as CardSource;
+  // The flash sale moves the photo price everywhere at once: every screen,
+  // both checkouts and the server's charge all come through here.
+  if (m === 'GB' && key === 'photo' && photoSaleOn()) return PHOTO_SALE.pence;
+  return table[key];
+}
+
+/** CHRISTMAS FLASH SALE ON PHOTO CARDS (Aidan 2026-12-03: "£4.99 plus
+ *  postage we'll go"). Photo cards only, GB only; the three-card route
+ *  stays £6.99. Postage is unchanged.
+ *
+ *  WHY IT IS WORDED "until Sunday, then £6.99" AND NEVER "was £6.99":
+ *  the photo price was £4.99 from 11 to 27 November and only went back
+ *  up to £6.99 on 27 November. Under the CMA's pricing rules a "was"
+ *  price has to have been charged for a reasonable time, and raising a
+ *  price and then cutting it a week later is exactly the pattern they
+ *  look for. Saying what the price WILL be afterwards is allowed, as long
+ *  as it really does go back to £6.99 and stays there. So: no strikethrough,
+ *  no "save 29%", and the end time is real. The sale switches itself off
+ *  at endsAt (UK is on GMT in December, so Z is UK midnight); there is
+ *  no rolling deadline and it must not be quietly extended. */
+export const PHOTO_SALE = {
+  pence: 499,
+  endsAt: '2026-12-06T23:59:59Z',
+  endsLabel: 'Sunday 6 December',
+} as const;
+
+export function photoSaleOn(now: number = Date.now()): boolean {
+  return now < Date.parse(PHOTO_SALE.endsAt);
+}
+
+/** The one sentence every surface uses to explain the sale price, or ''
+ *  once it has ended. */
+export function photoSaleLine(): string {
+  if (!photoSaleOn()) return '';
+  return `Photo cards ${formatMoney(PHOTO_SALE.pence, 'GBP')} until ${PHOTO_SALE.endsLabel}, then ${formatMoney(CARD_PRICES_GBP.photo, 'GBP')}.`;
 }
 
 
@@ -620,7 +655,13 @@ export function envelopeStickerPrice(
  *  for crawlers: the photo card ("price": "6.99") and postage ("value":
  *  "2.95"). Rewrite them to the active market's. A no-op in GB. */
 export function marketizeShellPrices(html: string, m: MarketId = marketId()): string {
-  if (m === 'GB') return html;
+  // client/index.html states the photo LIST price by hand; during the
+  // flash sale Google should see the price people are actually charged.
+  if (m === 'GB') {
+    const now = cardPrice('photo', 'GB');
+    const list = CARD_PRICES_GBP.photo;
+    return now === list ? html : html.replace(new RegExp(`("price":\\s*")${(list / 100).toFixed(2).replace('.', '\\.')}(")`, 'g'), `$1${(now / 100).toFixed(2)}$2`);
+  }
   const major = (minor: number) => (minor / 100).toFixed(2);
   const esc = (s: string) => s.replace('.', '\\.');
   const gbT = transitWorkingDays('GB');
@@ -631,7 +672,7 @@ export function marketizeShellPrices(html: string, m: MarketId = marketId()): st
       new RegExp(`("transitTime":\\s*\\{[^}]*?"minValue":\\s*)${gbT.min}(,[^}]*?"maxValue":\\s*)${gbT.max}\\b`),
       `$1${t.min}$2${t.max}`,
     )
-    .replace(new RegExp(`("price":\\s*")${esc(major(cardPrice('photo', 'GB')))}(")`, 'g'), `$1${major(cardPrice('photo', m))}$2`)
+    .replace(new RegExp(`("price":\\s*")${esc(major(CARD_PRICES_GBP.photo))}(")`, 'g'), `$1${major(cardPrice('photo', m))}$2`)
     .replace(new RegExp(`("value":\\s*")${esc(major(shippingPrice(DEFAULT_SHIPPING_TIER, 'GB')))}(")`, 'g'), `$1${major(shippingPrice(DEFAULT_SHIPPING_TIER, m))}$2`);
 }
 

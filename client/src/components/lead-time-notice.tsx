@@ -15,9 +15,15 @@ import { Truck, Gift } from 'lucide-react';
 import { Link } from 'wouter';
 import { HONEST_LEAD_LINE } from '@shared/pricing';
 import { christmasOrderLine } from '@shared/christmas';
+import { photoSaleLine } from '@shared/pricing';
 
-export function LeadTimeNotice({ className = '', link = true, occasion }: { className?: string; link?: boolean; occasion?: string }) {
+export function LeadTimeNotice({ className = '', link = true, occasion, photoSale = false }: { className?: string; link?: boolean; occasion?: string; photoSale?: boolean }) {
   const xmasLine = occasion === 'christmas' ? christmasOrderLine() : '';
+  // The photo flash sale (shared/pricing.ts PHOTO_SALE) is said here, on
+  // the photo maker's first screen: the ad lands there and skips the
+  // landing page that shows the price. '' once the sale has ended.
+  const sale = photoSale ? photoSaleLine() : '';
+  const saleEl = sale ? <span className="mt-1 block font-semibold text-brand-dark" data-testid="photo-sale-line">{sale}</span> : null;
   if (xmasLine) {
     return (
       <div
@@ -29,6 +35,7 @@ export function LeadTimeNotice({ className = '', link = true, occasion }: { clas
         <span>
           <span className="font-semibold">{xmasLine}</span>{' '}
           <span className="text-keeper-body">Printed to order, then posted Royal Mail 24.</span>
+          {saleEl}
         </span>
       </div>
     );
@@ -48,6 +55,7 @@ export function LeadTimeNotice({ className = '', link = true, occasion }: { clas
             <Link href="/pricing" className="whitespace-nowrap text-brand-dark underline underline-offset-2 hover:text-brand">How delivery works</Link>
           </>
         )}
+        {saleEl}
       </span>
     </div>
   );
