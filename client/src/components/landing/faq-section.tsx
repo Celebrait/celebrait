@@ -52,7 +52,7 @@ const photoFaqs = (rack: boolean, maker = true): FaqEntry[] => [
   {
     q: 'Can I print and post the card?',
     a: maker || rack
-      ? `Yes. A 280gsm gloss-coated card, HP Indigo digital print, posted in a kraft envelope. From ${formatMoney(cardPrice(rack ? 'rack' : 'maker'))} plus postage (${rack ? `${formatMoney(cardPrice('rack'))} off the shelf, ` : ''}${maker ? `${formatMoney(cardPrice('maker'))} made for them, ` : ''}${formatMoney(cardPrice('photo'))} from your photo), with a free digital version included. Our cards are one-off prints. Please allow at least a week from order to arrival.`
+      ? `Yes. A 280gsm gloss-coated card, HP Indigo digital print, posted in a kraft envelope. From ${formatMoney(Math.min(cardPrice('photo'), ...(maker ? [cardPrice('maker')] : []), ...(rack ? [cardPrice('rack')] : [])))} plus postage (${rack ? `${formatMoney(cardPrice('rack'))} off the shelf, ` : ''}${maker ? `${formatMoney(cardPrice('maker'))} made for them, ` : ''}${formatMoney(cardPrice('photo'))} from your photo), with a free digital version included. Our cards are one-off prints. Please allow at least a week from order to arrival.`
       : `Yes. A 280gsm gloss-coated card, HP Indigo digital print, posted in a kraft envelope. ${formatMoney(cardPrice('photo'))} plus postage, with a free digital version included. Our cards are one-off prints. Please allow at least a week from order to arrival.`,
   },
   {

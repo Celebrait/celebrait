@@ -160,8 +160,11 @@ export default function GatePage() {
   const photoHref = !authLoading && isAuthenticated ? '/studio/new-card' : '/photo/make';
   const photo = formatMoney(cardPrice('photo'));
   const maker = formatMoney(cardPrice('maker'));
-  // "from £X": the rack's £4.99 only while stock cards sell (/admin/site).
-  const from = useRackEnabled() === true ? formatMoney(cardPrice('rack')) : maker;
+  // "from £X" = the cheapest door on sale, worked out rather than assumed
+  // (2026-12-04): the Christmas photo price (£4.99) undercuts the three-card
+  // route (£6.99), and the old "rack else maker" rule said "from £6.99".
+  const rackOn = useRackEnabled() === true;
+  const from = formatMoney(Math.min(cardPrice('photo'), cardPrice('maker'), ...(rackOn ? [cardPrice('rack')] : [])));
 
   return (
     <div className="keeper-serif relative min-h-screen overflow-x-clip">

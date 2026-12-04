@@ -29,7 +29,9 @@ import { useMakerEnabled } from '@/hooks/use-maker';
 function FromPrice() {
   const rack = useRackEnabled() === true;
   const maker = useMakerEnabled() === true;
-  return <>{formatMoney(cardPrice(rack ? 'rack' : maker ? 'maker' : 'photo'))}</>;
+  // Cheapest door on sale, not an assumed ladder: the Christmas photo price
+  // undercuts the three-card route (2026-12-04).
+  return <>{formatMoney(Math.min(cardPrice('photo'), ...(maker ? [cardPrice('maker')] : []), ...(rack ? [cardPrice('rack')] : [])))}</>;
 }
 
 const P = ({ children }: { children: ReactNode }) => (
