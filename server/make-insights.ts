@@ -276,7 +276,12 @@ export function registerMakeInsights(app: Express): void {
  *  (source 'photo', drawn in the studio pipeline, guests included), so
  *  "what people made" is read from there: the scene they wrote, the
  *  words for the front, and the artwork we drew. Never the photo they
- *  uploaded — the finished front is ours, the source photo is theirs. */
+ *  uploaded — the finished front is ours, the source photo is theirs.
+ *  CHANGED 2026-12-04 (Aidan: "allow us to see the photo uploaded in the
+ *  tracking"): the photo now shows beside the card, the same way
+ *  /admin/customers has shown "Photos they used" since launch. Only a card
+ *  that was sent to be drawn has a photo on our side; a visitor who chose
+ *  one and left kept it on their phone, so there is nothing to show. */
 async function photoInsights(days: number, o: string | null) {
   const steps = await db.execute(sql`
     select step, count(*)::int as n,
@@ -304,6 +309,19 @@ async function photoInsights(days: number, o: string | null) {
            -- below, because pre-R2 rows only have the legacy url.
            c.front_image_path, c.front_image_url,
            c.inside_image_path, c.inside_image_url,
+           -- The photo(s) they used, in their own order. Scoped to the
+           -- card owner's library so a stray id can't surface someone
+           -- else's photo. Thumbnail to look at, crop (else original) to
+           -- open full size.
+           (select coalesce(json_agg(json_build_object(
+                     'thumb', p.thumbnail_path,
+                     'full', coalesce(p.cropped_storage_path, p.storage_path))
+                   order by x.ord), '[]'::json)
+              from jsonb_array_elements_text(
+                     case when jsonb_typeof(c.conversation_data->'photos'->'photoIds') = 'array'
+                          then c.conversation_data->'photos'->'photoIds' else '[]'::jsonb end
+                   ) with ordinality as x(pid, ord)
+              join photos p on p.id::text = x.pid and p.user_id = c.user_id) as photos,
            (u.email like '%@guests.celebrait.co.uk') as guest,
            exists (select 1 from studio_orders so where so.card_id = c.id and so.payment_status = 'paid') as paid
     from cards c left join users u on u.id = c.user_id
@@ -324,8 +342,13 @@ async function photoInsights(days: number, o: string | null) {
     // Drop the raw storage columns and hand the client one ready URL per
     // side — the same resolver the studio uses, so an admin thumbnail and
     // the customer's own card can never resolve to different places.
-    photoCards: (made.rows as any[]).map(({ front_image_path, front_image_url, inside_image_path, inside_image_url, ...r }) => ({
+    photoCards: (made.rows as any[]).map(({ front_image_path, front_image_url, inside_image_path, inside_image_url, photos: ph, ...r }) => ({
       ...r,
+      // Same /images/<path> route /admin/customers uses: local disk first,
+      // then the R2 mirror at photos/<userId>/….
+      photos: ((ph ?? []) as Array<{ thumb: string | null; full: string | null }>)
+        .filter((x) => x.thumb || x.full)
+        .map((x) => ({ thumb: `/images/${x.thumb || x.full}`, full: `/images/${x.full || x.thumb}` })),
       front_src: resolveStoredImageUrl(front_image_path, front_image_url),
       inside_src: resolveStoredImageUrl(inside_image_path, inside_image_url),
     })),

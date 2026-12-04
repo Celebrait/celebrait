@@ -27,6 +27,8 @@ type PhotoRow = {
   /** Ready-to-render URLs from the server (R2 or local). Null until that
    *  side has actually been drawn. */
   front_src: string | null; inside_src: string | null;
+  /** The photo(s) they uploaded, only once the card was sent to be drawn. */
+  photos?: Array<{ thumb: string; full: string }>;
 };
 type MakerResponse = { days: number; occasion: string | null; route: 'maker' | 'photo'; countFrom?: string; funnel: FunnelRow[]; sets: SetRow[]; photoCards?: PhotoRow[];
   /** Three cards only: how many answered each question (from 2026-12-02). */
@@ -64,11 +66,11 @@ const STEP_LABEL: Record<string, string> = {
  *  is 6x6. <CardImage> not <img>: R2 only sends CORS headers when the
  *  request carries an Origin, and a bare <img> poisons the cache for the
  *  3D viewer (see card-image.tsx). Click opens the full-size file. */
-function Thumb({ src, label }: { src: string | null; label: string }) {
+function Thumb({ src, label, href }: { src: string | null; label: string; href?: string }) {
   if (!src) return null;
   return (
     <a
-      href={src}
+      href={href ?? src}
       target="_blank"
       rel="noreferrer"
       title={`${label} — open full size`}
@@ -219,7 +221,7 @@ export default function AdminMakerPage() {
           {data.route === 'photo' ? (
           <div className="rounded-xl border border-keeper-hair bg-white">
             <h2 className="border-b border-keeper-hair px-4 py-3 text-sm font-semibold text-keeper-ink">
-              What people made <span className="font-normal text-keeper-meta">({data.photoCards?.length ?? 0}{data.photoCards?.length === 150 ? ', newest 150' : ''} · their words and the card we drew, never the photo they uploaded · your own admin cards left out)</span>
+              What people made <span className="font-normal text-keeper-meta">({data.photoCards?.length ?? 0}{data.photoCards?.length === 150 ? ', newest 150' : ''} · their photo, their words and the card we drew · your own admin cards left out)</span>
             </h2>
             {!data.photoCards?.length ? (
               <p className="px-4 py-8 text-center text-sm text-keeper-meta">No photo cards yet in this window.</p>
@@ -227,8 +229,11 @@ export default function AdminMakerPage() {
               <div className="divide-y divide-keeper-hair">
                 {data.photoCards.map((c) => (
                   <div key={c.card_id} className="flex gap-3 px-4 py-4 md:gap-4">
-                    {(c.front_src || c.inside_src) && (
+                    {(c.photos?.length || c.front_src || c.inside_src) && (
                       <div className="flex shrink-0 gap-2">
+                        {c.photos?.map((p, i) => (
+                          <Thumb key={p.full} src={p.thumb} href={p.full} label={`Their photo${c.photos!.length > 1 ? ` ${i + 1}` : ''}`} />
+                        ))}
                         <Thumb src={c.front_src} label="Front" />
                         <Thumb src={c.inside_src} label="Inside" />
                       </div>
