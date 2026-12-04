@@ -106,7 +106,11 @@ export async function ensureMakeInsightTables(): Promise<void> {
 // Moved to 2026-12-03 14:15 UTC (Aidan: "this needs proper tracking now,
 // start from scratch"): the photo ad now links straight to the upload
 // page, at £4.99, with the three-card ad paused. Earlier rows are kept.
-export const MAKER_COUNT_FROM = '2026-12-03T14:15:00Z';
+// Moved to 2026-12-04 00:00 UK (= UTC in December) (Aidan 2026-12-04:
+// "reset the tracker so it only shows from 4 december onwards", keeping
+// the photo-route attempt made that morning): 3 December was mostly our
+// own build-and-check traffic around the pop-up and upload-first changes.
+export const MAKER_COUNT_FROM = '2026-12-04T00:00:00Z';
 const since = (days: number) => sql`greatest(now() - ${days} * interval '1 day', ${MAKER_COUNT_FROM}::timestamptz)`;
 
 const occ = (s?: string | null) => (s ?? '').trim().toLowerCase().slice(0, 40) || null;
