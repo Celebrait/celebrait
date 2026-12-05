@@ -112,3 +112,66 @@ export function PhotoArrival({ enabled }: { enabled: boolean }) {
     </Dialog>
   );
 }
+
+/** "See an example" on the Christmas upload screen (Aidan 2026-12-05:
+ *  people go "meh", and some think it's AI slop). Before asking for their
+ *  photo, show what one photo becomes: the /photo Christmas hero, the
+ *  "Merry Christmas, Dad" card with the selfie it was drawn from pinned to
+ *  its corner. Not called "real": the shelf shot is a mock-up of the card,
+ *  not a photograph of a print. The images are the hero's own files, so
+ *  they're usually cached already. */
+export function PhotoExample({ className = '' }: { className?: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => { makeStep('example', { route: 'photo', occasion: 'christmas' }); setOpen(true); }}
+        className={`text-[14px] font-semibold text-brand-dark underline underline-offset-4 hover:text-brand ${className}`}
+        data-testid="photo-example-open"
+      >
+        See an example ›
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="w-[calc(100%-2rem)] max-w-lg gap-0 p-5 sm:p-7" data-testid="photo-example">
+          <DialogTitle className="pr-6 font-display text-[22px] font-bold leading-tight tracking-[-0.015em] text-keeper-ink [text-wrap:balance]">
+            One selfie, one Christmas card
+          </DialogTitle>
+          <DialogDescription className="mt-1 text-[14px] leading-snug text-keeper-body">
+            A daughter's selfie with her dad, and the card we drew from it.
+          </DialogDescription>
+          <div className="relative mb-8 mt-4">
+            <div className="overflow-hidden rounded-xl bg-white shadow-[0_20px_50px_-20px_rgba(33,29,25,0.45)]">
+              <img
+                src="/hero-xmas-card.webp"
+                alt="The Christmas card: a daughter and her dad on the sofa in matching Christmas jumpers, him fast asleep, reading Merry Christmas, Dad"
+                className="block h-auto w-full"
+                width={1100}
+                height={734}
+              />
+            </div>
+            <div className="absolute -bottom-7 -left-2 w-[32%] -rotate-6">
+              <div className="rounded-md border-[5px] border-white bg-stone-100 shadow-[0_12px_28px_-10px_rgba(33,29,25,0.45)]">
+                <img
+                  src="/hero-xmas-source.webp"
+                  alt="The everyday selfie it was made from: a daughter and her dad, heads together, outside a café"
+                  className="block h-auto w-full rounded-sm object-cover"
+                  style={{ aspectRatio: '1/1' }}
+                />
+              </div>
+              <p className="mt-1 text-center text-[11px] font-medium leading-tight text-keeper-meta">started as this</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            className="mt-4 w-full rounded-full bg-brand px-5 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-brand-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+            data-testid="photo-example-start"
+          >
+            Start with a photo
+          </button>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

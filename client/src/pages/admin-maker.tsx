@@ -48,6 +48,7 @@ const STEP_LABEL: Record<string, string> = {
   named: 'Gave a name',
   popstart: 'Pop-up: tapped Start with a photo',
   popclose: 'Pop-up: closed it (X or outside)',
+  example: 'Tapped See an example',
   uploadtap: 'Tapped Upload photos',
   picker: 'Read the photo tips, opened their photos',
   chosen: 'Chose a photo',

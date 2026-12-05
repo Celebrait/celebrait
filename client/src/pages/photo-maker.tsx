@@ -24,7 +24,7 @@ import { friendlyError } from '@/lib/friendly-error';
 import { Link, useLocation, useSearch } from 'wouter';
 import { ChevronLeft, ChevronRight, Loader2, Sparkles } from 'lucide-react';
 import { LeadTimeNotice } from '@/components/lead-time-notice';
-import { PhotoOffer, PhotoOfferSlim, PhotoArrival } from '@/components/photo-offer';
+import { PhotoOffer, PhotoOfferSlim, PhotoArrival, PhotoExample } from '@/components/photo-offer';
 import { Stepper } from '@/components/studio/stepper';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/hooks/use-toast';
@@ -291,6 +291,7 @@ export default function PhotoMakerPage() {
           <h1 className="mx-auto mb-5 max-w-2xl font-display text-xl font-bold tracking-[-0.015em] text-keeper-ink sm:mb-6 sm:text-2xl">
             {headline(sid, state)}
           </h1>
+          {xmasArrival && currentStep === 0 && !betaMode && <PhotoExample className="-mt-3 mb-5 sm:-mt-4 sm:mb-6" />}
 
           {sid === 0 && (
             <RecipientStep
