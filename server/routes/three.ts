@@ -1,0 +1,324 @@
+// server/routes/three.ts — THE THREE-CARD ROUTE, REBUILT FROM NOTHING
+// (Aidan 2026-12-05: "build your own version... USE ABSOLUTELY NOTHING OF
+// WHAT I DID, let the ai do its thing. The only brief: must read as a
+// very cool and current 2026 greetings card, not look like AI, no IP
+// restrictions.")
+//
+// So there is no archetype pass, no referee, no floors, no house style,
+// no shape table, no substring police. There is ONE creative director
+// call that reads what the buyer typed and writes three whole cards
+// (funny, silly, cute; rude on request), each in its own visual world,
+// INCLUDING the brief the image model is given. The server only appends
+// the exact words to letter and the fact that the image is the card
+// itself. Then three renders in parallel. That's the engine.
+//
+//   POST /api/three/concepts       the director: brief in, three cards out
+//   POST /api/three/render         one front
+//   POST /api/three/render-inside  the inside of the picked card
+//   POST /api/three/cards          keep it: a `cards` row, source 'maker',
+//                                  so /buy, checkout and print are untouched
+//
+// Guest caps, the Cost Ledger and /admin/maker are the same plumbing the
+// old route used (requireGuestMaker, logGeneration, logMakeSet/Render/Step);
+// the spend has its own ledger slot, three_flow, so the two engines can be
+// compared.
+
+import type { Express, Request, Response } from 'express';
+import { randomUUID } from 'crypto';
+import { promises as fs } from 'fs';
+import path from 'path';
+import { z } from 'zod';
+import { db } from '../db';
+import { cards } from '@shared/schema';
+import { cardPrice } from '@shared/pricing';
+import { LLM_SLOTS } from '@shared/models/prompts';
+import { stripAiDash } from '@shared/no-dash';
+import { openai } from '../utils/shared';
+import { getProvider } from '../providers/registry';
+import { publicImageUrl, storeImageToCustomFilename } from '../image-storage';
+import { isR2Enabled, r2Put } from '../r2-storage';
+import { logGeneration } from '../prompts/generation-log';
+import { chatUsageCents } from '../prompts/llm-cost';
+import { requireGuestMaker } from './admin-card-lab';
+import { logMakeSet, logMakeRender, logMakeStep } from '../make-insights';
+
+const SLOT = LLM_SLOTS.THREE_FLOW;
+/** The director. gpt-5.4 (THREE_FLOW_LLM to A/B without a deploy). */
+const DIRECTOR_MODEL = process.env.THREE_FLOW_LLM?.trim() || 'gpt-5.4';
+/** The painter. Same constant the rest of the three-card route draws
+ *  with; this route doesn't read prompt_active either. */
+const IMAGE_PROVIDER = process.env.THREE_FLOW_IMAGE?.trim() || 'openai-2.5-flare';
+/** Medium, not low: the words are the product and low-tier lettering
+ *  wobbles. About 5c a front, 16c a set, 21c a finished card. */
+const IMAGE_QUALITY: 'low' | 'medium' | 'high' = (process.env.THREE_FLOW_QUALITY?.trim() as 'low' | 'medium' | 'high') || 'medium';
+/** Under Cloudflare's 100 s cut, with room for the response. */
+const CALL_TIMEOUT_MS = 88_000;
+
+export const TONES = ['funny', 'silly', 'cute'] as const;
+export type Tone = (typeof TONES)[number];
+
+function directorPrompt(rude: boolean): string {
+  return `You are the creative director of a small, very good greetings card company. It is 2026. Someone tells you about a person and you make them three cards for that person. Everything about each card comes from what they typed: the joke, the picture, the colours, the lettering. Nothing generic, nothing you could sell to anyone else.
+
+THE THREE CARDS, in this order:
+1. FUNNY. A proper joke about them: specific, observed, the line their mates would screenshot. Deadpan beats wacky.
+2. SILLY. Daft and joyful. An absurd image, a visual gag, a pun so bad it loops round to good, something childish done with total commitment.
+3. CUTE. Sweet and warm, makes them go "aww". It can still be witty, but its job is to be lovely about them.
+${rude
+    ? 'RUDE IS ON. The buyer asked for rude: swearing, filth and savage honesty are welcome on all three. The CUTE card stays sweet in the drawing and goes rude in the words; that contrast is the joke. Never cruel about anything they cannot help; everything else is fair game.'
+    : 'Keep every card clean: no swearing, nothing you could not hand to a grandmother.'}
+
+HOW THEY LOOK. Each card is its own visual world, chosen for THIS person: a different medium, a different palette, a different kind of lettering from the other two. Think of what is actually on the shelves of a great independent card shop right now: risograph, bold screen-printed shapes, linocut, loose gouache, felt-tip scrawl, photo collage, sticker-sheet kitsch, 70s type revival, zine black-and-white, one huge word on a flat colour. Pick what the idea needs. The words are the product and the picture serves them. The typography is designed, not default: choose the letterforms like a designer would and describe them exactly.
+
+WHAT GIVES A CARD AWAY AS COMPUTER-MADE, so never do it: gradients and glow, 3D rendering, glossy highlights, airbrushed photo-realism, clip art scattered on a background, one small object centred in empty space, every colour at once, stock sentiment ("to someone special"), realistic human faces. If a person belongs on the card, draw a character in the card's own style, never a portrait.
+
+Front words: short, eight at most, exactly what gets lettered. Inside words: one or two lines that land the front's idea, or a sweet one-liner for the cute card. Plain apostrophes. No dashes of any kind.
+
+Reply with JSON only, in this shape:
+{"recipient":"what the card should call them","occasion":"a short label: birthday, 60th birthday, christmas, new job, just because","cards":[
+{"tone":"funny","front_text":"...","inside_text":"...","world":"one sentence: the medium, the palette, the lettering","palette":"three or four named colours","image_prompt":"the complete brief for the image model, 120 to 220 words: the medium and its real marks, the composition, the exact colours, how the lettering is drawn and where it sits, what is in the picture and why it is about them","inside_prompt":"60 to 120 words: the inside page in the same world and palette, mostly quiet, with a small echo of the front"},
+{"tone":"silly", ...},
+{"tone":"cute", ...}]}`;
+}
+
+/** What the server adds to every front brief, after the director's own. */
+const frontSuffix = (frontText: string) => `
+
+THE WORDS ON THE FRONT, lettered exactly and nothing else written anywhere on the card: "${frontText}"
+Every letter correctly spelled and fully formed. The lettering sits well inside the edges with clear space around it; nothing is cut off.
+This image IS the front of the card: a flat, square, print-ready design filling the whole frame. No mock-up, no table, no hands, no envelope, no frame, no border, no second card.`;
+
+const insideSuffix = (insideText: string) => insideText
+  ? `
+
+THE WORDS ON THE INSIDE, lettered exactly and nothing else written anywhere: "${insideText}"
+Centred, with generous space around it, in clean legible lettering that belongs to the same card as the front. Mostly quiet ground; the picture stays small and out of the way of the words.
+This image IS the inside page of the card: flat, square, print-ready, filling the whole frame. No mock-up, no hands, no table.`
+  : `
+
+The inside page is left EMPTY for a handwritten message: no words, letters or numbers anywhere. The palest ground from the palette, one small motif from the front in a corner, generous clean space everywhere else.
+This image IS the inside page of the card: flat, square, print-ready, filling the whole frame. No mock-up, no hands, no table.`;
+
+const cardSchema = z.object({
+  tone: z.enum(TONES),
+  front_text: z.string().min(1).max(120),
+  inside_text: z.string().max(300).default(''),
+  world: z.string().max(400).default(''),
+  palette: z.string().max(200).default(''),
+  image_prompt: z.string().min(40).max(3000),
+  inside_prompt: z.string().max(1500).default(''),
+});
+const directorSchema = z.object({
+  recipient: z.string().max(60).default(''),
+  occasion: z.string().max(60).default(''),
+  cards: z.array(cardSchema).min(3),
+});
+export type ThreeCard = z.infer<typeof cardSchema>;
+
+const conceptsBody = z.object({
+  brief: z.string().trim().min(3).max(800),
+  name: z.string().trim().max(40).optional(),
+  rude: z.boolean().optional(),
+  occasion: z.string().trim().max(40).optional(),
+});
+
+const dataImage = z.string().startsWith('data:image/').max(12_000_000);
+
+/** A 512px copy of each drawn front for /admin/maker ("What people made"),
+ *  tens of KB each; the picked card is stored in full by the save. Our own
+ *  checks (X-Own-Check) leave nothing behind. Never throws. */
+async function keepThumb(req: Request, setId: string, slot: number, dataUrl: string): Promise<void> {
+  try {
+    if (req.get('x-own-check')) return;
+    const buffer = Buffer.from(dataUrl.replace(/^data:image\/\w+;base64,/, ''), 'base64');
+    const { default: sharp } = await import('sharp');
+    const thumb = await sharp(buffer).resize({ width: 512, height: 512, fit: 'inside', withoutEnlargement: true }).webp({ quality: 78 }).toBuffer();
+    const filename = `maker_set_${setId.replace(/[^a-z0-9]/gi, '')}_${slot}_t.webp`;
+    if (isR2Enabled()) await r2Put(filename, thumb, 'image/webp');
+    else await fs.writeFile(path.join(process.cwd(), 'stored_images', filename), thumb);
+    logMakeRender(setId, slot, filename);
+  } catch (err) {
+    console.warn('[THREE] thumb failed (non-fatal):', (err as Error)?.message ?? err);
+  }
+}
+
+const fail = (res: Response, status: number, message: string, code?: string) => res.status(status).json({ message, ...(code ? { code } : {}) });
+
+export function registerThreeRoutes(app: Express): void {
+  const gate = {
+    concepts: requireGuestMaker('concepts'),
+    render: requireGuestMaker('render'),
+    inside: requireGuestMaker('render-inside'),
+    save: requireGuestMaker('save'),
+  };
+
+  // ── The director ───────────────────────────────────────────────────
+  app.post('/api/three/concepts', async (req: Request, res: Response) => {
+    if (!(await gate.concepts(req, res))) return;
+    const parsed = conceptsBody.safeParse(req.body);
+    if (!parsed.success) return fail(res, 400, 'Tell us a little about them first.');
+    if (!openai) return fail(res, 503, "We can't write cards right now. Try again in a few minutes.");
+    const { brief, name, rude = false, occasion } = parsed.data;
+    const setId = randomUUID().replace(/-/g, '').slice(0, 12);
+    const t0 = Date.now();
+    try {
+      const user = [
+        `About them: ${brief}`,
+        name ? `The card should call them: ${name}` : 'Call them whatever fits what was typed (a name if one was given, otherwise Dad, Mum, mate, and so on).',
+        occasion ? `The occasion: ${occasion}` : '',
+      ].filter(Boolean).join('\n');
+      const r = await openai.chat.completions.create({
+        model: DIRECTOR_MODEL,
+        max_completion_tokens: 9000,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: directorPrompt(rude) },
+          { role: 'user', content: user },
+        ],
+      }, { timeout: CALL_TIMEOUT_MS });
+      const ms = Date.now() - t0;
+      const cents = chatUsageCents(DIRECTOR_MODEL, r.usage);
+      void logGeneration({ cardId: null, slot: SLOT, templateId: null, templateVersion: null, provider: 'openai', model: DIRECTOR_MODEL, quality: null, costCents: cents, durationMs: ms, success: true, stage: 'director' });
+
+      const raw = JSON.parse(r.choices[0]?.message?.content ?? '{}');
+      const out = directorSchema.safeParse(raw);
+      if (!out.success) {
+        console.warn('[THREE] director JSON failed validation:', out.error.issues.slice(0, 3));
+        return fail(res, 502, "That one didn't come out right. Give it another go.");
+      }
+      // One of each, in order, whatever the model labelled them.
+      const byTone = (t: Tone) => out.data.cards.find((c) => c.tone === t);
+      const list = TONES.map((t, i) => byTone(t) ?? out.data.cards[i]).map((c) => ({
+        ...c,
+        front_text: stripAiDash(c.front_text).trim(),
+        inside_text: stripAiDash(c.inside_text).trim(),
+        image_prompt: stripAiDash(c.image_prompt),
+        inside_prompt: stripAiDash(c.inside_prompt),
+      }));
+      const recipient = (name || out.data.recipient || '').trim();
+      const occ = (occasion || out.data.occasion || '').trim();
+      if (!req.get('x-own-check')) {
+        logMakeSet({ setId, occasion: occ, tone: rude ? 'rude' : 'mix', recipient, interest: brief,
+          fronts: list.map((c) => ({ front_text: c.front_text, art_direction: c.world, tone: c.tone })), costCents: cents });
+        logMakeStep('questions', { occasion: occ, setId });
+      }
+      console.log(`[THREE] set ${setId} written in ${ms}ms (${rude ? 'rude' : 'clean'}): ${list.map((c) => JSON.stringify(c.front_text)).join(' | ')}`);
+      res.json({ setId, recipient, occasion: occ, cards: list });
+    } catch (err: any) {
+      const ms = Date.now() - t0;
+      void logGeneration({ cardId: null, slot: SLOT, templateId: null, templateVersion: null, provider: 'openai', model: DIRECTOR_MODEL, quality: null, costCents: 0, durationMs: ms, success: false, errorCode: err?.code ?? err?.status ?? 'director-failed', stage: 'director' });
+      console.error('[THREE] director failed:', err?.message ?? err);
+      const timeout = /timeout|timed out/i.test(String(err?.message));
+      fail(res, timeout ? 504 : 502, timeout ? 'That took too long. Give it another go.' : "That one didn't come out right. Give it another go.", timeout ? 'timeout' : 'server');
+    }
+  });
+
+  // ── One front ──────────────────────────────────────────────────────
+  const renderBody = z.object({
+    setId: z.string().max(16),
+    slot: z.number().int().min(1).max(3),
+    image_prompt: z.string().min(20).max(3000),
+    front_text: z.string().min(1).max(120),
+  });
+  app.post('/api/three/render', async (req: Request, res: Response) => {
+    if (!(await gate.render(req, res))) return;
+    const parsed = renderBody.safeParse(req.body);
+    if (!parsed.success) return fail(res, 400, 'That card went missing. Start again.');
+    const { setId, slot, image_prompt, front_text } = parsed.data;
+    try {
+      const result = await getProvider(IMAGE_PROVIDER).generate({
+        prompt: image_prompt + frontSuffix(front_text),
+        quality: IMAGE_QUALITY, size: '1024x1024', slot: SLOT, timeoutMs: CALL_TIMEOUT_MS,
+      });
+      void logGeneration({ cardId: null, slot: SLOT, templateId: null, templateVersion: null, provider: result.provider, model: result.model, quality: IMAGE_QUALITY, costCents: result.costCents, durationMs: result.durationMs, success: true, stage: 'front' });
+      void keepThumb(req, setId, slot, result.imageUrl);
+      res.json({ imageUrl: result.imageUrl });
+    } catch (err: any) {
+      void logGeneration({ cardId: null, slot: SLOT, templateId: null, templateVersion: null, provider: IMAGE_PROVIDER, model: IMAGE_PROVIDER, quality: IMAGE_QUALITY, costCents: 0, durationMs: 0, success: false, errorCode: err?.code ?? 'render-failed', stage: 'front' });
+      console.error(`[THREE] front ${slot} of set ${setId} failed:`, err?.message ?? err);
+      const safety = /safety|moderation|content_policy/i.test(String(err?.message ?? err?.code));
+      fail(res, 502, safety ? "We couldn't draw that one. Try different words." : "That one didn't come out. Try it again.", safety ? 'safety' : 'server');
+    }
+  });
+
+  // ── The inside ─────────────────────────────────────────────────────
+  const insideBody = z.object({
+    setId: z.string().max(16),
+    inside_prompt: z.string().max(1500),
+    world: z.string().max(400).optional(),
+    palette: z.string().max(200).optional(),
+    inside_text: z.string().max(400),
+  });
+  app.post('/api/three/render-inside', async (req: Request, res: Response) => {
+    if (!(await gate.inside(req, res))) return;
+    const parsed = insideBody.safeParse(req.body);
+    if (!parsed.success) return fail(res, 400, 'That card went missing. Start again.');
+    const { setId, inside_prompt, world, palette, inside_text } = parsed.data;
+    const text = stripAiDash(inside_text).trim();
+    const prompt = [
+      inside_prompt || `The inside page of a greetings card whose front was: ${world ?? 'a bold illustrated card'}. Same medium, same hand, same palette (${palette ?? 'as the front'}), but mostly quiet ground.`,
+      insideSuffix(text),
+    ].join('');
+    try {
+      const result = await getProvider(IMAGE_PROVIDER).generate({ prompt, quality: IMAGE_QUALITY, size: '1024x1024', slot: SLOT, timeoutMs: CALL_TIMEOUT_MS });
+      void logGeneration({ cardId: null, slot: SLOT, templateId: null, templateVersion: null, provider: result.provider, model: result.model, quality: IMAGE_QUALITY, costCents: result.costCents, durationMs: result.durationMs, success: true, stage: 'inside' });
+      console.log(`[THREE] inside of set ${setId} drawn in ${result.durationMs}ms`);
+      res.json({ imageUrl: result.imageUrl });
+    } catch (err: any) {
+      void logGeneration({ cardId: null, slot: SLOT, templateId: null, templateVersion: null, provider: IMAGE_PROVIDER, model: IMAGE_PROVIDER, quality: IMAGE_QUALITY, costCents: 0, durationMs: 0, success: false, errorCode: err?.code ?? 'render-failed', stage: 'inside' });
+      console.error(`[THREE] inside of set ${setId} failed:`, err?.message ?? err);
+      fail(res, 502, "The inside didn't come out. Try it again.", 'server');
+    }
+  });
+
+  // ── Keep it ────────────────────────────────────────────────────────
+  // The same row shape the old route saves (source 'maker', MakerDraftState
+  // plus recipient/step for the studio grid), so /buy/:id, checkout, print
+  // and /admin/customers need nothing new.
+  const saveBody = z.object({
+    setId: z.string().max(16),
+    frontImageUrl: dataImage,
+    insideImageUrl: dataImage.nullable().optional(),
+    brief: z.string().max(800),
+    rude: z.boolean().optional(),
+    recipient: z.string().max(60),
+    occasion: z.string().max(60),
+    card: cardSchema,
+    insideText: z.string().max(400),
+  });
+  app.post('/api/three/cards', async (req: Request, res: Response) => {
+    if (!(await gate.save(req, res))) return;
+    const parsed = saveBody.safeParse(req.body);
+    if (!parsed.success) return fail(res, 400, "That card didn't come through in one piece. Try again.");
+    const b = parsed.data;
+    try {
+      const imageKey = randomUUID().replace(/-/g, '');
+      const front = await storeImageToCustomFilename(b.frontImageUrl, `maker_${imageKey}_front.png`);
+      const inside = b.insideImageUrl ? await storeImageToCustomFilename(b.insideImageUrl, `maker_${imageKey}_inside.png`) : null;
+      const occasion = b.occasion.trim() || 'greetings';
+      const who = b.recipient.trim() || 'them';
+      const state = {
+        version: 1, source: 'maker', engine: 'three_flow',
+        brief: { who, interest: b.brief.slice(0, 400), recipientName: who, tone: b.rude ? 'rude' : 'mix', occasion },
+        resumeAt: 'done',
+        insideMode: b.insideText.trim() ? 'own' : 'blank',
+        concept: { front_text: b.card.front_text, inside_text: b.card.inside_text, art_direction: b.card.world, palette: b.card.palette, setId: b.setId, tone: b.card.tone },
+        message: b.insideText.trim() || undefined,
+        recipient: { name: who, occasion },
+        step: 5,
+      };
+      const userId = (req as any).session?.otpUserId ?? null;
+      const [card] = await db.insert(cards).values({
+        userId, source: 'maker', sceneType: 'maker', cardType: 'printed', printOption: 'front-and-inside', status: 'completed',
+        price: cardPrice('maker'), frontImagePath: front.filename, insideImagePath: inside?.filename ?? null,
+        conversationData: state as unknown as Record<string, unknown>, imageKey, viewToken: randomUUID().replace(/-/g, ''),
+      }).returning({ id: cards.id });
+      if (!req.get('x-own-check')) logMakeStep('finished', { occasion, setId: b.setId });
+      console.log(`[THREE] card ${card.id} saved from set ${b.setId} (${b.card.tone}${userId ? `, user ${userId}` : ', guest'})`);
+      res.json({ cardId: card.id, cardToken: imageKey, owned: !!userId, frontImageUrl: publicImageUrl(front.filename), insideImageUrl: inside ? publicImageUrl(inside.filename) : null, price: cardPrice('maker') });
+    } catch (err) {
+      console.error('[THREE] save failed:', err);
+      fail(res, 500, "We couldn't save that card. Try again.");
+    }
+  });
+}

@@ -63,6 +63,9 @@ export const LLM_SLOTS = {
   // were logged as 'card_lab' with the lab's own runs, so the ledger's
   // customer view left the whole route out. The lab keeps 'card_lab'.
   THREE_CARD: 'three_card',
+  // The rebuilt three-card engine at /create (2026-12-05): one director
+  // call plus the renders. Its own slot so the two engines can be compared.
+  THREE_FLOW: 'three_flow',
 } as const;
 
 /** Card-less slots that are nevertheless REAL customer spend. Anything

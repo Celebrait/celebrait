@@ -162,7 +162,10 @@ const AdminCardTemplatesPage = lazy(() => import("@/pages/admin-card-templates")
 const AdminOccasionStudioPage = lazy(() => import("@/pages/admin-occasion-studio"));
 const AdminEnginePage = lazy(() => import("@/pages/admin-engine"));
 const AdminGuidedMakerPage = lazy(() => import("@/pages/admin-guided-maker"));
-const DoorwayBPage = lazy(() => import("@/pages/doorway-b"));
+// /create is the rebuilt three-card route (2026-12-05, pages/three.tsx):
+// one box, one switch, three cards. The old doorway and /make stay in the
+// tree, unlinked, for comparison.
+const ThreePage = lazy(() => import("@/pages/three"));
 const GalleryPage = lazy(() => import("@/pages/gallery"));
 const GalleryStoryPage = lazy(() => import("@/pages/gallery-story"));
 const StoriesPage = lazy(() => import("@/pages/stories"));
@@ -283,7 +286,7 @@ function Router() {
           <Route path="/photo" component={PhotoFront} />
           <Route path="/create">
             <MakerRoute>
-              <DoorwayBPage />
+              <ThreePage />
             </MakerRoute>
           </Route>
           {/* Legacy /keeper alias → same page, so old links still resolve. */}

@@ -45,6 +45,7 @@ import { registerSiteLock } from "./routes/site-lock";
 import { registerLaunchCheck } from "./routes/launch-check";
 import { registerShopRoutes } from "./routes/shop";
 import { registerMakeRoutes } from "./routes/make";
+import { registerThreeRoutes } from "./routes/three";
 import { registerMakeInsights } from "./make-insights";
 import { registerGuestSessionRoutes } from "./routes/guest-session";
 import { registerGuestCardLinkRoutes } from "./routes/guest-card-link";
@@ -459,6 +460,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   registerDemoRunRoutes(app);
   registerShopRoutes(app);
   registerMakeRoutes(app);
+  registerThreeRoutes(app);
   registerMakeInsights(app);
   registerGuestSessionRoutes(app);
   registerGuestCardLinkRoutes(app);
