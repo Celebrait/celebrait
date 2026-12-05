@@ -323,6 +323,11 @@ async function photoInsights(days: number, o: string | null) {
                    ) with ordinality as x(pid, ord)
               join photos p on p.id::text = x.pid and p.user_id = c.user_id) as photos,
            (u.email like '%@guests.celebrait.co.uk') as guest,
+           -- The address a guest typed into "Email me my card" (2026-12-05),
+           -- so a card made and left can be followed up by hand.
+           (select ml.email from marketing_leads ml
+             where ml.card_id = c.id and ml.source = 'email-my-card'
+             order by ml.created_at desc limit 1) as contact_email,
            exists (select 1 from studio_orders so where so.card_id = c.id and so.payment_status = 'paid') as paid
     from cards c left join users u on u.id = c.user_id
     where c.source = 'photo'

@@ -35,6 +35,7 @@ import { CONTROLLER, SUPPORT_EMAIL, legalValue } from '@shared/legal';
 import { market, publicOrigin, formatMoney as formatMarketMoney } from '@shared/market';
 import { cardPrice, shippingPrice } from '@shared/pricing';
 import { copyFor } from '@shared/market-copy';
+import { christmasOrderLine } from '@shared/christmas';
 
 /** "printed to order by a partner printer, then posted Royal Mail 24"
  *  in GB (today's words); ZA names no printer and no courier. */
@@ -1103,6 +1104,49 @@ export async function sendCardReadyEmail(params: {
     `No rush. Every version stays in your gallery.\n\nCelebrait`;
 
   return sendEmail({ to: senderEmail, subject: subjectSubject, html, text });
+}
+
+// ── Email me my card (guest, photo route) ──────────────────────────
+// A guest has no account to come back to, so a card they make and leave
+// is lost (Aidan 2026-12-05: a woman made the same card twice and we had
+// no way to reach her). "Email me my card" sends ONE email they asked
+// for: the card, and a signed link that opens it again on any device.
+// Not a list, so no unsubscribe: nothing else is ever sent from it.
+export async function sendGuestCardLinkEmail(params: {
+  email: string;
+  recipientName: string | null;
+  occasion: string | null;
+  resumeUrl: string;
+  cardImageUrl?: string | null;
+  insideImageUrl?: string | null;
+}): Promise<boolean> {
+  const { email, recipientName, occasion, resumeUrl, cardImageUrl, insideImageUrl } = params;
+  const forWhom = recipientName ? `your card for ${recipientName}` : 'your card';
+  const christmas = (occasion ?? '').trim().toLowerCase() === 'christmas';
+  const orderLine = christmas ? christmasOrderLine() : '';
+  const body = `
+    <p style="margin: 0 0 16px;">Hi,</p>
+    <p style="margin: 0 0 16px;">
+      Here's ${escape(forWhom)}, saved just as you left it. Tap below to
+      come back to it, change anything, or send it. We print it and post it for you.
+    </p>
+    <p style="margin: 0 0 8px;">
+      You only pay when you send it.${orderLine ? ` ${escape(orderLine)}` : ''}
+    </p>
+  `;
+  const heading = recipientName ? `Your card for ${recipientName}` : 'Your card';
+  const html = chassis({
+    preheader: 'Saved just as you left it. Come back whenever you like.',
+    heading,
+    heroHtml: printSpreadHero(cardImageUrl, insideImageUrl) || undefined,
+    bodyHtml: body,
+    cta: { label: 'Back to your card', href: resumeUrl },
+  });
+  const text =
+    `Hi,\n\nHere's ${forWhom}, saved just as you left it. Come back to it, change anything, or send it. We print it and post it for you.\n\n` +
+    `Back to your card: ${resumeUrl}\n\n` +
+    `You only pay when you send it.${orderLine ? ` ${orderLine}` : ''}\n\nCelebrait`;
+  return sendEmail({ to: email, subject: heading, html, text });
 }
 
 // ── Generation failure (error notification to sender) ────────────────

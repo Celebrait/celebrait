@@ -24,6 +24,8 @@ type SetRow = {
 type PhotoRow = {
   card_id: number; created_at: string; status: string; recipient: string | null; occasion: string | null;
   scene: string | null; front_mode: string | null; front_text: string | null; guest: boolean | null; paid: boolean;
+  /** What they typed into "Email me my card", if they did. */
+  contact_email?: string | null;
   /** Ready-to-render URLs from the server (R2 or local). Null until that
    *  side has actually been drawn. */
   front_src: string | null; inside_src: string | null;
@@ -264,6 +266,12 @@ export default function AdminMakerPage() {
                       <span className="text-keeper-meta">Front: </span>
                       {c.front_mode === 'none' ? 'no words' : c.front_text || 'we picked the words'}
                     </p>
+                    {c.contact_email && (
+                      <p className="mt-0.5 text-sm text-keeper-body">
+                        <span className="text-keeper-meta">Emailed their card to: </span>
+                        <a href={`mailto:${c.contact_email}`} className="font-medium text-brand-dark underline underline-offset-2">{c.contact_email}</a>
+                      </p>
+                    )}
                     </div>
                   </div>
                 ))}

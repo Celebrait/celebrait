@@ -67,6 +67,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { CardArtImg } from '@/components/studio/card-art-img';
+import { EmailMyCard } from '@/components/studio/email-my-card';
 import { GenerationErrorPanel } from '@/components/studio/generation-error-panel';
 import { familyKey } from '@/lib/studio-card-buckets';
 import { likenessNoteForSet } from '@/lib/photo-likeness';
@@ -1086,6 +1087,7 @@ function FrontFirstReview({
   frontReferenceLabel,
   printLabel,
   stackActions = false,
+  after,
 }: {
   title: string;
   subject: string | null;
@@ -1109,6 +1111,8 @@ function FrontFirstReview({
   /** Stack the primary + secondary actions vertically instead of the
    *  default side-by-side (the inside reveal has three actions). */
   stackActions?: boolean;
+  /** Under the actions: the guest's "Email me my card" box. */
+  after?: React.ReactNode;
 }) {
   const { toast: approveToast } = useToast();
   const [busy, setBusy] = useState(false);
@@ -1241,6 +1245,7 @@ function FrontFirstReview({
         </button>
         {secondary}
       </div>
+      {after}
     </div>
   );
 }
@@ -1756,6 +1761,7 @@ function RevealView({
         }
         onApprove={async () => setInsideComposing(true)}
         secondary={<StartAgainButton cardId={cardId} pill />}
+        after={<EmailMyCard cardId={cardId} className="mt-8" />}
       />
     );
   }
@@ -2000,6 +2006,7 @@ function RevealView({
                   </Button>
                   <StartAgainButton cardId={cardId} />
                 </motion.div>
+                <EmailMyCard cardId={cardId} className="mt-6" />
                 {betaMode && (
                   <FreeShareBlock cardId={cardId} label="Or copy a free digital link to this card" sub="Opens as the card above, on any phone." className="mt-5" />
                 )}
