@@ -90,7 +90,10 @@ const when = (iso: string) =>
 export default function AdminMakerPage() {
   const [route, setRoute] = useState<'maker' | 'photo'>('maker');
   const [days, setDays] = useState(7);
-  const [occasion, setOccasion] = useState<'christmas' | ''>('christmas');
+  const [occasionPick, setOccasion] = useState<'christmas' | ''>('christmas');
+  // The photo route no longer asks the occasion (Aidan 2026-12-05): every
+  // photo card counts, so no occasion filter there.
+  const occasion = route === 'photo' ? '' : occasionPick;
   const { data, isLoading, error } = useQuery<MakerResponse>({
     queryKey: ['/api/admin/maker', route, days, occasion],
     queryFn: async () => {
@@ -117,13 +120,15 @@ export default function AdminMakerPage() {
               {l}
             </button>
           ))}
+          {route !== 'photo' && <>
           <span className="mx-1 w-px bg-keeper-hair" />
           {([['christmas', 'Christmas'], ['', 'All occasions']] as const).map(([v, l]) => (
             <button key={l} type="button" onClick={() => setOccasion(v)}
-              className={`rounded-full border px-3 py-1.5 text-sm ${occasion === v ? 'border-brand bg-brand-muted font-semibold text-brand-dark' : 'border-keeper-hair bg-white text-keeper-body'}`}>
+              className={`rounded-full border px-3 py-1.5 text-sm ${occasionPick === v ? 'border-brand bg-brand-muted font-semibold text-brand-dark' : 'border-keeper-hair bg-white text-keeper-body'}`}>
               {l}
             </button>
           ))}
+          </>}
           <span className="mx-1 w-px bg-keeper-hair" />
           {[1, 7, 30].map((d) => (
             <button key={d} type="button" onClick={() => setDays(d)}
@@ -265,7 +270,7 @@ export default function AdminMakerPage() {
                     </p>
                     <p className="mt-0.5 text-sm text-keeper-body">
                       <span className="text-keeper-meta">Front: </span>
-                      {c.front_mode === 'none' ? 'no words' : c.front_text || 'we picked the words'}
+                      {c.front_mode === 'none' ? 'no words' : c.front_text || 'left blank'}
                     </p>
                     {c.contact_email && (
                       <p className="mt-0.5 text-sm text-keeper-body">

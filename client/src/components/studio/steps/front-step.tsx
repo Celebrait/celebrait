@@ -11,16 +11,16 @@
 // Picking it swaps the input for a confirmed-blank panel, the same
 // shape inside-step uses, so the two steps feel like siblings.
 //
-// Empty-write is still a valid "use the default" path — the server
-// falls back to deriveDefaultFrontText when state.front.text is blank
-// AND mode !== 'none'. Only mode='none' skips the headline entirely.
+// Empty-write leaves the front with no words (Aidan 2026-12-05): there is
+// no longer a made-up default ("Merry Christmas, Steve") behind an empty
+// box. deriveDefaultFrontText now returns ''.
 
 import { useEffect, useRef, useState } from 'react';
 import { Check, FileText, PenLine, Type } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { CardDraftState } from '@shared/schema';
-import { deriveDefaultFrontText } from '@shared/schema';
+import { christmasPhase } from '@shared/christmas';
 
 interface FrontStepProps {
   state: CardDraftState;
@@ -133,7 +133,12 @@ function WriteField({
   state: CardDraftState;
   onChange: (patch: Partial<CardDraftState>) => void;
 }) {
-  const defaultText = deriveDefaultFrontText(state);
+  // An EXAMPLE only, shown as the placeholder: nothing is printed unless
+  // they type it.
+  const name = state.recipient?.name?.trim();
+  const example = christmasPhase() === 'open'
+    ? `Merry Christmas${name ? `, ${name}` : ''}`
+    : `Happy Birthday${name ? `, ${name}` : ''}`;
 
   // Local value so typing doesn't fire a save per keystroke. Commits
   // on blur. Input starts empty — the derived default lives in the
@@ -156,9 +161,8 @@ function WriteField({
   const commit = () => {
     const trimmed = local.trim();
     if (!trimmed) {
-      // Empty field = use default downstream (server falls back to
-      // deriveDefaultFrontText when state.front.text is absent), so we
-      // deliberately keep state.front.text undefined for empty input.
+      // Empty field = no words on the front (the server prints nothing
+      // when state.front.text is absent), so keep it undefined.
       if (state.front?.text !== undefined) {
         onChange({
           front: { ...state.front, mode: 'write', text: undefined },
@@ -196,7 +200,7 @@ function WriteField({
         value={local}
         onChange={(e) => setLocal(e.target.value)}
         onBlur={commit}
-        placeholder={defaultText || 'Happy Birthday'}
+        placeholder={`e.g. ${example}`}
         className="bg-white border-brand-light focus-visible:border-brand focus-visible:ring-brand/20"
         data-testid="input-front-text"
       />
@@ -204,9 +208,7 @@ function WriteField({
         <p className="text-[11px] text-keeper-meta">
           {local.length > 0
             ? `${local.length} characters`
-            : defaultText
-              ? `Leave blank to use "${defaultText}".`
-              : 'Type a short headline, or skip below.'}
+            : 'Leave it blank and the front has no words.'}
         </p>
       </div>
     </div>

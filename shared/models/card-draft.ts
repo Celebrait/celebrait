@@ -230,49 +230,15 @@ export const CARD_MAKER_STEPS = [
 
 export type StepId = (typeof CARD_MAKER_STEPS)[number]['id'];
 
-/** The fallback phrase printed on the card front when the user hasn't
- *  typed their own. Client-side FrontStep pre-fills with this so the
- *  user can confirm-and-continue; server uses the same helper as the
- *  final fallback when state.front.text is absent.
- *
- *  Occasion-aware: blindly prefixing "Happy " to every occasion produced
- *  "Happy baby Kayla" (Kevin's test 2026-04-26). Each occasion gets a
- *  phrase that reads like an actual card. Returns '' if we can't form
- *  anything reasonable — the front-scene prompt's `includeText` flag
- *  gates rendering on non-empty output.
- *
- *  Users can always edit on the Front step; this is just a sensible
- *  default so the card isn't blank by default. */
-export function deriveDefaultFrontText(state: CardDraftState): string {
-  const name = state.recipient?.name?.trim();
-  const occasion = state.recipient?.occasion?.trim();
-  if (!name || !occasion) return '';
-
-  switch (occasion) {
-    case 'birthday':
-      return `Happy Birthday, ${name}`;
-    case 'anniversary':
-      return `Happy Anniversary, ${name}`;
-    case 'wedding':
-    case 'graduation':
-    case 'engagement':
-      return `Congratulations, ${name}`;
-    case 'baby':
-      return `Welcome, ${name}`;
-    case 'christmas':
-      return `Merry Christmas, ${name}`;
-    case 'valentines':
-      return `Happy Valentine's Day, ${name}`;
-    case 'thankyou':
-      return `Thank you, ${name}`;
-    case 'sympathy':
-      return `Thinking of you, ${name}`;
-    case 'other':
-      return name;
-    default:
-      // Future occasion that wasn't added here — fall back to just
-      // the name rather than risk producing "Happy ${unknown} ${name}"
-      // nonsense.
-      return name;
-  }
+/** The words printed on the card front when the user hasn't typed any:
+ *  NONE (Aidan 2026-12-05: "if people don't write anything, we leave
+ *  blank"). It used to build "Merry Christmas, Steve" / "Happy Birthday,
+ *  Steve" from the occasion, so a customer who left the box empty got
+ *  words they never chose. Kept as a function, returning '', so every
+ *  caller (the generator, the Front step, the review) agrees from one
+ *  place; an empty string already makes the front-scene prompt skip the
+ *  headline (its includeText flag), the same path as "Skip the front
+ *  text". */
+export function deriveDefaultFrontText(_state: CardDraftState): string {
+  return '';
 }

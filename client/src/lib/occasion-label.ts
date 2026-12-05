@@ -33,6 +33,8 @@ const LABELS: Record<string, string> = {
   eid: 'Eid',
   diwali: 'Diwali',
   other: 'Something else',
+  // The photo route's only "occasion" since it stopped asking (2026-12-05).
+  greetings: 'Greetings',
 };
 
 // Mid-sentence these keep their capitals; everything else lowercases.

@@ -109,11 +109,16 @@ export default function PhotoMakerPage() {
   useEffect(() => { if (betaMode) betaEvent('builder', { route: 'photo' }); }, [betaMode]);
 
   // Reminder / gate deep-links seed the recipient, as /studio/new-card does.
+  // NO OCCASION QUESTION on the photo route (Aidan 2026-12-05: "it does
+  // not alter anything apart from comms"). A link that names one (the
+  // Christmas ad, a reminder) keeps it; everyone else is a 'greetings'
+  // card. It only labels the card now: the front is blank unless they
+  // write words (deriveDefaultFrontText returns '').
   const seed = useMemo(() => {
     const qp = new URLSearchParams(window.location.search);
     const name = qp.get('recipient')?.trim();
-    const occasion = qp.get('occasion')?.trim();
-    return name || occasion ? { recipient: { name: name ?? '', occasion: occasion ?? '' } } : undefined;
+    const occasion = qp.get('occasion')?.trim() || 'greetings';
+    return { recipient: { name: name ?? '', occasion } };
   }, []);
   // CHRISTMAS ARRIVALS (Aidan 2026-12-02, with the photo ad now opening
   // here instead of on /photo): Christmas is already chosen, so the first
@@ -130,6 +135,12 @@ export default function PhotoMakerPage() {
   useEffect(() => { makeStep('landed', { route: 'photo', occasion: seed?.recipient?.occasion?.trim().toLowerCase() || null }); }, [seed]);
   const m = useLocalCardMaker(PUBLIC_STEPS.length, seed as Partial<CardDraftState> | undefined);
   const { state, update, setStep, goNext, goBack, currentStep, furthest } = m;
+  // The occasion is never asked here, so a draft without one (restored
+  // from before 2026-12-05, or a fresh one after a reset) gets 'greetings'
+  // rather than a name screen that can never be ready.
+  useEffect(() => {
+    if (!state.recipient?.occasion?.trim()) update({ recipient: { name: state.recipient?.name ?? '', ...state.recipient, occasion: 'greetings' } });
+  }, [state.recipient, update]);
   const order = xmasArrival ? PHOTO_FIRST : NAME_FIRST;
   // Which step is on screen (an index into PUBLIC_STEPS), as opposed to
   // currentStep, which is the position in the walk.
@@ -297,7 +308,7 @@ export default function PhotoMakerPage() {
             <RecipientStep
               state={state}
               onChange={update}
-              occasionFixed={xmasArrival && state.recipient?.occasion === 'christmas'}
+              occasionFixed
               // Read through the ref at fire time: the step calls this
               // in the same tick as onChange, before the closure's
               // `state` has caught up (card-maker.tsx does the same).
@@ -396,9 +407,8 @@ function GateStep({ state, photos, allReady, authed, beta, error, onEdit, onSign
       <span className="flex gap-2">{photos.map((p, i) => <img key={p.id} src={photoThumbSrc(p)} alt={p.label ?? `Photo ${i + 1}`} className="h-14 w-14 rounded-lg object-cover" />)}</span>
     ) : '–', 1],
     ['Scene', state.scene?.description?.trim() || '–', 2],
-    // No text + not 'none' = the generator writes the front line itself
-    // (background-generator falls back to an occasion default).
-    ['Front', state.front?.mode === 'none' ? 'No words on the front' : (state.front?.text?.trim() || "We'll pick the words"), 3],
+    // No text = no words: there is no made-up default any more.
+    ['Front', state.front?.text?.trim() && state.front?.mode !== 'none' ? state.front.text.trim() : 'No words on the front', 3],
   ];
   return (
     <div className="mx-auto max-w-2xl">
