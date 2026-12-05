@@ -1,0 +1,408 @@
+// client/src/pages/three.tsx — /create, THE THREE-CARD ROUTE REBUILT
+// (Aidan 2026-12-05: "build your own version... use absolutely nothing of
+// what I did"). One box: tell us about them. One switch: rude. One button.
+// Three cards come back, funny, silly and cute, each in its own look. Pick
+// one, settle the inside, send it. Engine: server/routes/three.ts.
+//
+// Green only where it draws or pays (the house rule); violet for picks
+// and links. Card images are data URLs until the save, so a bare <img>
+// is fine, but they carry crossOrigin anyway so the guard stays green.
+
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'wouter';
+import { Loader2, Check } from 'lucide-react';
+import { KeeperHeader } from '@/components/landing/keeper-header';
+import { CelebrationBackdrop } from '@/pages/hero-scroll-poc';
+import { LeadTimeNotice } from '@/components/lead-time-notice';
+import { useSeo } from '@/lib/use-seo';
+import { makeStep, isOwnCheck } from '@/lib/make-steps';
+import { friendlyError } from '@/lib/friendly-error';
+import { rackTokenKey } from '@/pages/buy';
+import { cardPrice, shippingPrice } from '@shared/pricing';
+import { formatMoney } from '@shared/market';
+
+type Tone = 'funny' | 'silly' | 'cute';
+const TONE_LABEL: Record<Tone, string> = { funny: 'Funny', silly: 'Silly', cute: 'Cute' };
+
+interface Concept {
+  tone: Tone; front_text: string; inside_text: string; world: string; palette: string; image_prompt: string; inside_prompt: string;
+}
+interface Set { setId: string; recipient: string; occasion: string; cards: Concept[] }
+interface Cell { url?: string; error?: string; busy: boolean }
+type Screen = 'brief' | 'pick' | 'inside' | 'done';
+
+/** Every call stays under Cloudflare's 100 s cut on the way to Render. */
+async function post(path: string, body: unknown, ms = 95_000): Promise<any> {
+  let r: Response;
+  try {
+    r = await fetch(`/api/three/${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(isOwnCheck() ? { 'X-Own-Check': '1' } : {}) },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(ms),
+    });
+  } catch (e: any) {
+    const timedOut = e?.name === 'TimeoutError' || e?.name === 'AbortError';
+    throw new Error(timedOut ? 'That took too long. Give it another go.' : 'Lost the connection. Give it another go.');
+  }
+  if (!r.ok) {
+    const j = await r.json().catch(() => null);
+    const err = new Error(j?.message ?? "That didn't work. Give it another go.") as Error & { status?: number };
+    err.status = r.status;
+    throw err;
+  }
+  return r.json();
+}
+
+const WAIT_LINES = [
+  'Reading what you wrote',
+  'Finding the joke',
+  'Picking three looks',
+  'Drawing the funny one',
+  'Drawing the silly one',
+  'Drawing the cute one',
+  'Checking the lettering',
+];
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="keeper-serif relative min-h-screen overflow-x-clip">
+      <CelebrationBackdrop background="linear-gradient(180deg, #FFFDF9 0%, #FAF8F4 100%)" permanentFade />
+      <KeeperHeader />
+      <main className="relative mx-auto max-w-6xl px-4 pb-24 pt-36 sm:px-6 sm:pt-40">
+        <div className="mx-auto max-w-4xl">{children}</div>
+      </main>
+    </div>
+  );
+}
+
+export default function ThreePage() {
+  useSeo('/create');
+  const [, navigate] = useLocation();
+  const [screen, setScreen] = useState<Screen>('brief');
+  const [brief, setBrief] = useState('');
+  const [name, setName] = useState('');
+  const [rude, setRude] = useState(false);
+  const [occasion] = useState(() => { try { return new URLSearchParams(window.location.search).get('occasion')?.trim() || ''; } catch { return ''; } });
+  const [writing, setWriting] = useState(false);
+  const [waitLine, setWaitLine] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [set, setSet] = useState<Set | null>(null);
+  const [cells, setCells] = useState<Cell[]>([]);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [insideText, setInsideText] = useState('');
+  const [insideBlank, setInsideBlank] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+  const [insideUrl, setInsideUrl] = useState<string | null>(null);
+  const [saved, setSaved] = useState<{ cardId: number; cardToken: string } | null>(null);
+  const started = useRef(false);
+
+  useEffect(() => { makeStep('landed', { occasion: occasion || null }); }, [occasion]);
+  // The wait copy ticks while anything is being written or drawn.
+  const drawing = writing || cells.some((c) => c.busy);
+  useEffect(() => {
+    if (!drawing) { setWaitLine(0); return; }
+    const t = window.setInterval(() => setWaitLine((i) => Math.min(i + 1, WAIT_LINES.length - 1)), 6500);
+    return () => window.clearInterval(t);
+  }, [drawing]);
+
+  const renderOne = async (s: Set, i: number) => {
+    setCells((cs) => cs.map((c, j) => (j === i ? { busy: true } : c)));
+    try {
+      const r = await post('render', { setId: s.setId, slot: i + 1, image_prompt: s.cards[i].image_prompt, front_text: s.cards[i].front_text });
+      setCells((cs) => cs.map((c, j) => (j === i ? { url: r.imageUrl, busy: false } : c)));
+      return true;
+    } catch (e) {
+      setCells((cs) => cs.map((c, j) => (j === i ? { error: friendlyError(e, "That one didn't come out."), busy: false } : c)));
+      return false;
+    }
+  };
+
+  const makeThree = async () => {
+    if (writing || brief.trim().length < 3) return;
+    setError(null);
+    setWriting(true);
+    setPicked(null);
+    setInsideUrl(null);
+    setSaved(null);
+    makeStep('questions', { occasion: occasion || null });
+    try {
+      const s: Set = await post('concepts', { brief: brief.trim(), name: name.trim() || undefined, rude, occasion: occasion || undefined });
+      setSet(s);
+      setCells([{ busy: true }, { busy: true }, { busy: true }]);
+      setWriting(false);
+      setScreen('pick');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      const results = await Promise.all([0, 1, 2].map((i) => renderOne(s, i)));
+      if (results.some(Boolean)) makeStep('drawn', { occasion: s.occasion || null, setId: s.setId });
+    } catch (e) {
+      setWriting(false);
+      setError(friendlyError(e, "That didn't work. Give it another go."));
+    }
+  };
+
+  const pick = (i: number) => {
+    if (!set || !cells[i]?.url) return;
+    setPicked(i);
+    setInsideText(set.cards[i].inside_text);
+    setInsideBlank(false);
+    makeStep('picked', { occasion: set.occasion || null, setId: set.setId, detail: set.cards[i].tone });
+    setScreen('inside');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const finish = async () => {
+    if (!set || picked === null || finishing) return;
+    const c = set.cards[picked];
+    const front = cells[picked]?.url;
+    if (!front) return;
+    setFinishing(true);
+    setError(null);
+    try {
+      const text = insideBlank ? '' : insideText.trim();
+      const ir = await post('render-inside', { setId: set.setId, inside_prompt: c.inside_prompt, world: c.world, palette: c.palette, inside_text: text });
+      setInsideUrl(ir.imageUrl);
+      const s = await post('cards', { setId: set.setId, frontImageUrl: front, insideImageUrl: ir.imageUrl, brief: brief.trim(), rude, recipient: set.recipient, occasion: set.occasion, card: c, insideText: text }, 40_000);
+      try { sessionStorage.setItem(rackTokenKey(s.cardId), s.cardToken); } catch { /* private mode */ }
+      setSaved({ cardId: s.cardId, cardToken: s.cardToken });
+      setScreen('done');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (e) {
+      setError(friendlyError(e, "That didn't work. Give it another go."));
+    } finally {
+      setFinishing(false);
+    }
+  };
+
+  const price = `${formatMoney(cardPrice('maker'))} + ${formatMoney(shippingPrice())} postage`;
+
+  // ── Screen 1: the brief ──────────────────────────────────────────
+  if (screen === 'brief') {
+    return (
+      <Shell>
+        <div className="mx-auto max-w-2xl">
+          <LeadTimeNotice className="mb-6" occasion={occasion.toLowerCase()} />
+          <h1 className="font-display text-[32px] font-bold leading-[1.05] tracking-[-0.02em] text-keeper-ink sm:text-[44px] [text-wrap:balance]">
+            Tell us about them.<br />We'll make three cards.
+          </h1>
+          <p className="mt-3 text-[16px] leading-snug text-keeper-body">
+            One funny, one silly, one cute. Pick your favourite, add your words, we print it and post it. {price}.
+          </p>
+
+          <label htmlFor="three-brief" className="mt-8 block text-[14px] font-semibold text-keeper-ink">Who is it for, and what are they like?</label>
+          <textarea
+            id="three-brief"
+            value={brief}
+            onChange={(e) => { setBrief(e.target.value); if (!started.current && e.target.value.trim()) { started.current = true; makeStep('started', { occasion: occasion || null }); } }}
+            placeholder="My dad, 60 next Saturday. Obsessed with his air fryer and Leeds United. Thinks he's a great dancer. Hates being called old."
+            rows={5}
+            maxLength={800}
+            className="mt-2 w-full resize-y rounded-2xl border border-keeper-hair bg-white px-4 py-3.5 text-[16px] leading-relaxed text-keeper-ink placeholder:text-keeper-meta/70 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
+            data-testid="three-brief"
+          />
+          <p className="mt-1.5 text-[12px] text-keeper-meta">The more real it is, the better the cards. In-jokes welcome.</p>
+
+          <label htmlFor="three-name" className="mt-6 block text-[14px] font-semibold text-keeper-ink">What should the card call them? <span className="font-normal text-keeper-meta">optional</span></label>
+          <input
+            id="three-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Dad, Sarah, Big Steve"
+            maxLength={40}
+            className="mt-2 h-12 w-full rounded-full border border-keeper-hair bg-white px-4 text-[16px] text-keeper-ink placeholder:text-keeper-meta/70 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
+            data-testid="three-name"
+          />
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={rude}
+            onClick={() => setRude((r) => !r)}
+            className={`mt-6 flex w-full items-center justify-between gap-4 rounded-2xl border px-4 py-3.5 text-left transition-colors ${rude ? 'border-brand bg-brand-muted' : 'border-keeper-hair bg-white'}`}
+            data-testid="three-rude"
+          >
+            <span>
+              <span className="block text-[15px] font-semibold text-keeper-ink">Rude {rude ? 'on' : 'off'}</span>
+              <span className="block text-[13px] text-keeper-body">{rude ? 'Swearing and filth allowed on all three. Not one for the kids.' : 'Clean cards. Turn this on for swearing and filth.'}</span>
+            </span>
+            <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${rude ? 'bg-brand' : 'bg-stone-300'}`} aria-hidden="true">
+              <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform ${rude ? 'translate-x-5' : 'translate-x-0.5'}`} />
+            </span>
+          </button>
+
+          {error && <p className="mt-4 text-[14px] text-accent-red-dark" role="alert">{error}</p>}
+
+          <button
+            type="button"
+            onClick={makeThree}
+            disabled={writing || brief.trim().length < 3}
+            className="mt-6 inline-flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-cta px-6 text-[16px] font-semibold text-cta-foreground transition-colors hover:bg-cta-hover disabled:opacity-50"
+            data-testid="three-make"
+          >
+            {writing ? <><Loader2 className="h-5 w-5 animate-spin" /> {WAIT_LINES[Math.min(waitLine, 2)]}…</> : 'Make my three cards'}
+          </button>
+          <p className="mt-3 text-center text-[12px] text-keeper-meta">Free to make. About two minutes. You only pay if you send one.</p>
+        </div>
+      </Shell>
+    );
+  }
+
+  // ── Screen 2: the three ──────────────────────────────────────────
+  if (screen === 'pick' && set) {
+    const anyBusy = cells.some((c) => c.busy);
+    return (
+      <Shell>
+        <div className="text-center">
+          <h1 className="font-display text-[28px] font-bold leading-tight tracking-[-0.02em] text-keeper-ink sm:text-[36px]">
+            {anyBusy ? `Drawing ${set.recipient ? `${set.recipient}'s` : 'the'} cards` : 'Pick one'}
+          </h1>
+          <p className="mt-2 text-[15px] text-keeper-body">{anyBusy ? `${WAIT_LINES[Math.max(3, waitLine)]}…` : 'Tap the one you like. You can change the inside next.'}</p>
+        </div>
+        <div className="mt-8 grid gap-6 sm:grid-cols-3 sm:gap-5">
+          {set.cards.map((c, i) => {
+            const cell = cells[i] ?? { busy: true };
+            return (
+              <div key={c.tone} className="flex flex-col items-center">
+                <button
+                  type="button"
+                  onClick={() => pick(i)}
+                  disabled={!cell.url}
+                  className="group w-full max-w-[360px] overflow-hidden rounded-2xl border border-keeper-hair bg-white shadow-[0_24px_50px_-28px_rgba(33,29,25,0.4)] transition-transform enabled:hover:-translate-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:cursor-default"
+                  data-testid={`three-card-${c.tone}`}
+                >
+                  <div className="relative aspect-square w-full bg-stone-100">
+                    {cell.url ? (
+                      <img src={cell.url} alt={c.front_text} crossOrigin="anonymous" className="h-full w-full object-cover" />
+                    ) : cell.busy ? (
+                      <div className="flex h-full w-full flex-col items-center justify-center gap-3 text-keeper-meta">
+                        <Loader2 className="h-6 w-6 animate-spin" />
+                        <span className="px-6 text-center text-[13px]">{c.front_text}</span>
+                      </div>
+                    ) : (
+                      <div className="flex h-full w-full flex-col items-center justify-center gap-3 px-6 text-center">
+                        <span className="text-[14px] text-keeper-body">{cell.error}</span>
+                        <span role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); void renderOne(set, i); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); void renderOne(set, i); } }} className="rounded-full border border-brand/40 bg-white px-4 py-2 text-[14px] font-semibold text-brand-dark hover:border-brand">
+                          Try it again
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </button>
+                <span className={`mt-3 rounded-full px-3 py-1 text-[12px] font-semibold ${rude ? 'bg-keeper-ink text-white' : 'bg-brand-muted text-brand-dark'}`}>
+                  {TONE_LABEL[c.tone]}{rude ? ' · rude' : ''}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        <div className="mt-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
+          <button
+            type="button"
+            onClick={makeThree}
+            disabled={writing || anyBusy}
+            className="inline-flex h-12 items-center justify-center rounded-full border border-brand/40 bg-white px-6 text-[15px] font-semibold text-brand-dark transition-colors hover:border-brand hover:bg-brand-muted/40 disabled:opacity-50"
+            data-testid="three-again"
+          >
+            {writing ? 'Writing three more…' : 'Three more, same brief'}
+          </button>
+          <button type="button" onClick={() => { setScreen('brief'); window.scrollTo({ top: 0 }); }} className="text-[14px] text-keeper-meta underline underline-offset-4 hover:text-keeper-ink">
+            Change what you wrote
+          </button>
+        </div>
+        {error && <p className="mt-4 text-center text-[14px] text-accent-red-dark" role="alert">{error}</p>}
+      </Shell>
+    );
+  }
+
+  // ── Screen 3: the inside ─────────────────────────────────────────
+  if (screen === 'inside' && set && picked !== null) {
+    const c = set.cards[picked];
+    return (
+      <Shell>
+        <div className="mx-auto grid max-w-3xl gap-8 sm:grid-cols-[260px_1fr] sm:items-start">
+          <div className="mx-auto w-full max-w-[260px] overflow-hidden rounded-2xl border border-keeper-hair bg-white shadow-[0_24px_50px_-28px_rgba(33,29,25,0.4)]">
+            <img src={cells[picked]?.url} alt={c.front_text} crossOrigin="anonymous" className="aspect-square w-full object-cover" />
+          </div>
+          <div>
+            <h1 className="font-display text-[28px] font-bold leading-tight tracking-[-0.02em] text-keeper-ink sm:text-[32px]">Now the inside</h1>
+            <p className="mt-2 text-[15px] text-keeper-body">We've written something to go with the front. Keep it, change it, or leave the inside blank and write your own by hand.</p>
+            <textarea
+              value={insideText}
+              onChange={(e) => setInsideText(e.target.value)}
+              disabled={insideBlank}
+              rows={4}
+              maxLength={400}
+              className="mt-5 w-full resize-y rounded-2xl border border-keeper-hair bg-white px-4 py-3.5 text-[16px] leading-relaxed text-keeper-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25 disabled:bg-stone-50 disabled:text-keeper-meta"
+              data-testid="three-inside"
+            />
+            <label className="mt-3 flex cursor-pointer items-center gap-3 text-[14px] text-keeper-ink">
+              <input type="checkbox" checked={insideBlank} onChange={(e) => setInsideBlank(e.target.checked)} className="h-5 w-5 rounded border-keeper-hair accent-brand" data-testid="three-inside-blank" />
+              Leave the inside blank, I'll write it by hand
+            </label>
+            {error && <p className="mt-4 text-[14px] text-accent-red-dark" role="alert">{error}</p>}
+            <button
+              type="button"
+              onClick={finish}
+              disabled={finishing || (!insideBlank && !insideText.trim())}
+              className="mt-6 inline-flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-cta px-6 text-[16px] font-semibold text-cta-foreground transition-colors hover:bg-cta-hover disabled:opacity-50 sm:w-auto sm:min-w-[260px]"
+              data-testid="three-finish"
+            >
+              {finishing ? <><Loader2 className="h-5 w-5 animate-spin" /> Drawing the inside…</> : 'Finish the card'}
+            </button>
+            <button type="button" onClick={() => { setScreen('pick'); window.scrollTo({ top: 0 }); }} disabled={finishing} className="mt-4 block text-[14px] text-keeper-meta underline underline-offset-4 hover:text-keeper-ink sm:ml-4 sm:mt-0 sm:inline">
+              Back to the three
+            </button>
+          </div>
+        </div>
+      </Shell>
+    );
+  }
+
+  // ── Screen 4: done ───────────────────────────────────────────────
+  if (screen === 'done' && set && picked !== null && saved) {
+    const c = set.cards[picked];
+    return (
+      <Shell>
+        <div className="text-center">
+          <h1 className="font-display text-[28px] font-bold leading-tight tracking-[-0.02em] text-keeper-ink sm:text-[36px]">
+            {set.recipient ? `${set.recipient}'s card is ready` : 'Your card is ready'}
+          </h1>
+          <p className="mt-2 text-[15px] text-keeper-body">Printed on thick card and posted anywhere in the UK. {price}.</p>
+        </div>
+        <div className="mx-auto mt-8 grid max-w-2xl gap-6 sm:grid-cols-2">
+          {[{ src: cells[picked]?.url, label: 'Front' }, { src: insideUrl, label: 'Inside' }].map(({ src, label }) => (
+            <div key={label} className="flex flex-col items-center">
+              <div className="w-full max-w-[320px] overflow-hidden rounded-2xl border border-keeper-hair bg-white shadow-[0_24px_50px_-28px_rgba(33,29,25,0.4)]">
+                {src && <img src={src} alt={`${label} of the card`} crossOrigin="anonymous" className="aspect-square w-full object-cover" />}
+              </div>
+              <span className="mt-2 text-[12px] font-medium text-keeper-meta">{label}</span>
+            </div>
+          ))}
+        </div>
+        <div className="mt-10 flex flex-col items-center gap-3">
+          <button
+            type="button"
+            onClick={() => { makeStep('buy', { occasion: set.occasion || null, setId: set.setId }); navigate(`/buy/${saved.cardId}`); }}
+            className="inline-flex h-[54px] w-full max-w-[320px] items-center justify-center gap-2 rounded-full bg-cta px-6 text-[16px] font-semibold text-cta-foreground transition-colors hover:bg-cta-hover"
+            data-testid="three-buy"
+          >
+            <Check className="h-5 w-5" /> Send this card
+          </button>
+          <button type="button" onClick={() => { setScreen('pick'); window.scrollTo({ top: 0 }); }} className="text-[14px] text-keeper-meta underline underline-offset-4 hover:text-keeper-ink">
+            Pick a different one
+          </button>
+          <p className="mt-2 max-w-md text-center text-[12px] text-keeper-meta">{c.front_text}</p>
+        </div>
+      </Shell>
+    );
+  }
+
+  // A state the screens above don't cover (a refresh mid-flow): back to the start.
+  return (
+    <Shell>
+      <div className="text-center">
+        <button type="button" onClick={() => setScreen('brief')} className="text-[15px] font-semibold text-brand-dark underline underline-offset-4">Start again</button>
+      </div>
+    </Shell>
+  );
+}
