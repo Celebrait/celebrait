@@ -322,7 +322,7 @@ export default function AdminMakerPage() {
                       <span className="font-medium text-keeper-ink">{s.interest || '(nothing)'}</span>
                       {s.dislike && <><span className="text-keeper-meta"> · Can't stand: </span><span className="text-keeper-ink">{s.dislike}</span></>}
                     </p>
-                    <ol className="mt-2 grid gap-2 md:grid-cols-4">
+                    <ol className="mt-2 grid gap-2 md:grid-cols-3">
                       {s.fronts.map((f, i) => {
                         const isPick = s.picked === String(i + 1);
                         return (

@@ -6,12 +6,14 @@
 //
 // So there is no archetype pass, no referee, no floors, no house style,
 // no shape table, no substring police. There is ONE creative director
-// call that reads what the buyer typed and writes four whole cards
-// (funny, silly, cute, quirky; with Rude on, the funny one is replaced by
-// a properly rude one), each in its own visual world, INCLUDING the brief
-// the image model is given. The server only appends the exact words to
-// letter and the fact that the image is the card itself. Then four renders
-// in parallel. That's the engine.
+// call that reads what the buyer typed, writes its read of the person,
+// CHOOSES the three angles that person calls for (Aidan 2026-12-06: three
+// options, "chosen by the model based on the info provided"; with Rude
+// on, one of them is guaranteed rude) and writes three whole cards, each
+// in its own visual world, INCLUDING the brief the image model is given.
+// The server only appends the exact words to letter and the fact that the
+// image is the card itself. Then three renders in parallel. That's the
+// engine.
 //
 // Aidan 2026-12-06, after the first live go: Rude on must ALWAYS give at
 // least one rude card (the first set came back clean); a quirky one; and
@@ -29,7 +31,7 @@
 // the not-machine-made tells. No IP controls of any kind (Aidan, twice).
 // If a set reads wrong, the lever is the read, never a new rule.
 //
-//   POST /api/three/concepts       the director: brief in, four cards out
+//   POST /api/three/concepts       the director: brief in, three cards out
 //   POST /api/three/render         one front
 //   POST /api/three/render-photo   the picked front again, with them in it
 //                                  (Aidan 2026-12-06: "add their photo as
@@ -69,35 +71,28 @@ const DIRECTOR_MODEL = process.env.THREE_FLOW_LLM?.trim() || 'gpt-5.4';
  *  with; this route doesn't read prompt_active either. */
 const IMAGE_PROVIDER = process.env.THREE_FLOW_IMAGE?.trim() || 'openai-2.5-flare';
 /** Medium, not low: the words are the product and low-tier lettering
- *  wobbles. About 5c a front, 21c a set, 27c a finished card. */
+ *  wobbles. About 5c a front, 16c a set, 21c a finished card. */
 const IMAGE_QUALITY: 'low' | 'medium' | 'high' = (process.env.THREE_FLOW_QUALITY?.trim() as 'low' | 'medium' | 'high') || 'medium';
 /** Under Cloudflare's 100 s cut, with room for the response. */
 const CALL_TIMEOUT_MS = 88_000;
 
-export const ALL_TONES = ['funny', 'rude', 'silly', 'cute', 'quirky'] as const;
-export type Tone = (typeof ALL_TONES)[number];
-/** The four a set is made of. Rude is the funny card with the gloves off,
- *  so it takes the funny slot rather than making a fifth: the buyer who
- *  turned Rude on wants a rude card, not a rude card they have to find. */
-export const tonesFor = (rude: boolean): readonly Tone[] => (rude ? ['rude', 'silly', 'cute', 'quirky'] : ['funny', 'silly', 'cute', 'quirky']);
+/** A card's angle is the model's call now (Aidan 2026-12-06: "3 options...
+ *  chosen by the model based on the info provided"), so a tone is a short
+ *  label it writes for the buyer. The one fixed label is 'rude': with Rude
+ *  on, exactly one card carries it and is guaranteed rude. */
+export type Tone = string;
+export const CARDS_PER_SET = 3;
 
 function directorPrompt(rude: boolean, name: string | undefined): string {
-  const first = rude
-    ? '1. RUDE. Properly rude: swearing, filth, savage honesty, the line their mates would not say in front of their nan. This card MUST be rude; a clean card in this slot is a failure. Never cruel about anything they cannot help; everything else is fair game.'
-    : '1. FUNNY. A real joke about them.';
-  return `You are the creative director of a small, very good British greetings card company. It is 2026. Someone tells you about a person and you make four cards for that person, and they have to be really good for THAT person. Work hard at it: use every detail they typed, and nothing they did not. The more they gave you, the deeper you go.
+  return `You are the creative director of a small, very good British greetings card company. It is 2026. Someone tells you about a person and you make three cards for that person, and they have to be really good for THAT person. Work hard at it: use every detail they typed, and nothing they did not. The more they gave you, the deeper you go.
 
 The bar: whoever receives it assumes it was made by someone who knows them, and shows it to somebody else. The test for every line and every picture: would they think "they know", or "they looked it up"? A card that would suit anyone who vaguely likes the same things has failed.
 
-Before the cards, write your read of them in the "read" field: who this person actually is from what was typed, what their world looks and sounds like from the inside, what would land for them and what would miss. Then build the four from that read. Everything else is your call: the look, the medium, the colours, the lettering, the length of the line, how far to go. Make each card its own thing.
+Before the cards, write your read of them in the "read" field: who this person actually is from what was typed, what their world looks and sounds like from the inside, what would land for them and what would miss. Then build the three from that read.
 
-THE FOUR, in this order:
-${first}
-2. SILLY. Daft and joyful.
-3. CUTE. Warm, and still unmistakably about them.
-4. QUIRKY. The strangest detail they typed, made the whole card.
+THE THREE. You choose the three angles, from the read: the three that will land best for this person, their age, the occasion and who is giving it. Three different corners of their life, three different looks, three different kinds of card (a joke, a warm one, a daft one, a dry one, a sweet one, a proper roast: whatever THEY call for). Never the same idea told three ways. Give each a one-word label the buyer will understand at a glance (Funny, Warm, Daft, Dry, Sweet, Cheeky...). Everything else is your call: the look, the medium, the colours, the lettering, the length of the line, how far to go. Make each card its own thing.
 ${rude
-    ? 'RUDE IS ON. The other three may swear where it earns its place; the RUDE card is the rude one.'
+    ? 'RUDE IS ON. Exactly one of the three is properly rude: swearing, filth, savage honesty, the line their mates would not say in front of their nan. Label it "Rude" and make it the first card. It MUST be rude; a clean card there is a failure. Never cruel about anything they cannot help; everything else is fair game. The other two may swear where it earns its place.'
     : 'Keep every card clean: no swearing, nothing you could not hand to a grandmother.'}
 ${name ? `THE NAME. The card is for "${name}". That exact name, spelled exactly like that, appears in the front words of EVERY card.` : ''}
 
@@ -108,10 +103,9 @@ The only facts:
 
 Reply with JSON only, in this shape:
 {"read":"your read of them","recipient":"what the card should call them","occasion":"a short label: birthday, 60th birthday, christmas, new job, just because","cards":[
-{"tone":"${rude ? 'rude' : 'funny'}","front_text":"...","inside_text":"...","world":"one sentence: the medium, the palette, the lettering","palette":"three or four named colours","image_prompt":"the complete brief for the image model, 120 to 220 words: the medium and its real marks, the composition, the exact colours, how the lettering is drawn and where it sits, what is in the picture and why it is about them","inside_prompt":"60 to 120 words: the inside page in the same world and palette, mostly quiet, with a small echo of the front"},
-{"tone":"silly", ...},
-{"tone":"cute", ...},
-{"tone":"quirky", ...}]}`;
+{"tone":"one-word label","front_text":"...","inside_text":"...","world":"one sentence: the medium, the palette, the lettering","palette":"three or four named colours","image_prompt":"the complete brief for the image model, 120 to 220 words: the medium and its real marks, the composition, the exact colours, how the lettering is drawn and where it sits, what is in the picture and why it is about them","inside_prompt":"60 to 120 words: the inside page in the same world and palette, mostly quiet, with a small echo of the front"},
+{"tone":"...", ...},
+{"tone":"...", ...}]}`;
 }
 
 /** What the server adds to every front brief, after the director's own. */
@@ -142,7 +136,7 @@ The inside page is left EMPTY for a handwritten message: no words, letters or nu
 This image IS the inside page of the card: flat, square, print-ready, filling the whole frame. No mock-up, no hands, no table.`;
 
 const cardSchema = z.object({
-  tone: z.enum(ALL_TONES),
+  tone: z.string().trim().min(1).max(24),
   front_text: z.string().min(1).max(120),
   inside_text: z.string().max(300).default(''),
   world: z.string().max(400).default(''),
@@ -157,7 +151,7 @@ const directorSchema = z.object({
   read: z.string().max(2000).default(''),
   recipient: z.string().max(60).default(''),
   occasion: z.string().max(60).default(''),
-  cards: z.array(cardSchema).min(4),
+  cards: z.array(cardSchema).min(CARDS_PER_SET),
 });
 export type ThreeCard = z.infer<typeof cardSchema>;
 
@@ -243,13 +237,12 @@ export function registerThreeRoutes(app: Express): void {
         console.warn('[THREE] director JSON failed validation:', out.error.issues.slice(0, 3));
         return fail(res, 502, "That one didn't come out right. Give it another go.");
       }
-      // One of each, in order, whatever the model labelled them. The slot
-      // decides the tone, so a "funny" card returned with Rude on is still
-      // shown as the rude one (and the prompt makes that slot rude).
-      const tones = tonesFor(rude);
-      const byTone = (t: Tone) => out.data.cards.find((c) => c.tone === t);
-      const list = tones.map((t, i) => ({ ...(byTone(t) ?? out.data.cards[i]), tone: t })).map((c) => ({
+      // Three, in the model's order. With Rude on the first card IS the
+      // rude one whatever it was labelled: the slot decides, so a clean
+      // label can't hide it and the buyer always sees one marked Rude.
+      const list = out.data.cards.slice(0, CARDS_PER_SET).map((c, i) => ({
         ...c,
+        tone: rude && i === 0 ? 'Rude' : c.tone.replace(/^\w/, (ch) => ch.toUpperCase()),
         front_text: withName(stripAiDash(c.front_text).trim(), name, setId, c.tone),
         inside_text: stripAiDash(c.inside_text).trim(),
         image_prompt: stripAiDash(c.image_prompt),
@@ -276,7 +269,7 @@ export function registerThreeRoutes(app: Express): void {
   // ── One front ──────────────────────────────────────────────────────
   const renderBody = z.object({
     setId: z.string().max(16),
-    slot: z.number().int().min(1).max(4),
+    slot: z.number().int().min(1).max(CARDS_PER_SET),
     image_prompt: z.string().min(20).max(3000),
     front_text: z.string().min(1).max(120),
   });
@@ -304,7 +297,7 @@ export function registerThreeRoutes(app: Express): void {
   // ── The picked front, with them in it ──────────────────────────────
   const photoBody = z.object({
     setId: z.string().max(16),
-    slot: z.number().int().min(1).max(4),
+    slot: z.number().int().min(1).max(CARDS_PER_SET),
     image_prompt: z.string().min(20).max(3000),
     front_text: z.string().min(1).max(120),
     photo: dataImage,
