@@ -19,13 +19,15 @@
 //
 // Same day, on a Man United set (bunnies, a cake stadium): "there has to be
 // an element of cool... take my mindset, which was right, and apply
-// freedom to it". So the director now READS THE PERSON FIRST (their tribe,
-// what lands, the owned colours and phrases, the famous layer, the voice
-// their age calls for) and builds the four from that read. The principles
-// are the old engine's, distilled from LESSONS_ENGINE.md and the card-lab
-// prompts; the mechanics (archetype pass, referee, floors, seam ledger)
-// are not carried over. Read the brief in directorPrompt() for the list.
-// No IP controls of any kind, at Aidan's instruction (2026-12-06, twice).
+// freedom to it". First pass wrote the old engine's lessons in as rules
+// (owned colour leads every card, age-band voice, word counts, banned
+// shapes); Aidan: "what could disrupt this being absolutely freedom from
+// you dictating?" So the brief is now the BAR and the TEST only: made by
+// someone who knows them; "they know" not "they looked it up"; read the
+// person first and hand the read back; everything else (look, colours,
+// length, medium) is the model's call. The only facts are print facts and
+// the not-machine-made tells. No IP controls of any kind (Aidan, twice).
+// If a set reads wrong, the lever is the read, never a new rule.
 //
 //   POST /api/three/concepts       the director: brief in, four cards out
 //   POST /api/three/render         one front
@@ -81,37 +83,32 @@ export const tonesFor = (rude: boolean): readonly Tone[] => (rude ? ['rude', 'si
 
 function directorPrompt(rude: boolean, name: string | undefined): string {
   const first = rude
-    ? '1. RUDE. Properly rude: swearing, filth, savage honesty, the line their mates would not say in front of their nan. This card MUST be rude; a clean card in this slot is a failure. The line must still be funny with the swearing taken out: a swear is never the joke. Never cruel about anything they cannot help; everything else is fair game.'
-    : '1. FUNNY. A proper joke about them from inside their world: the roast, the too-honest truth, the misplaced formality. Specific, observed, the line their mates would screenshot. Deadpan beats wacky.';
-  return `You are the creative director of a small, very good British greetings card company. It is 2026. Someone tells you about a person and you make four cards for that person. The bar: someone in a card shop picks one up and assumes it was made by a person who KNOWS them.
+    ? '1. RUDE. Properly rude: swearing, filth, savage honesty, the line their mates would not say in front of their nan. This card MUST be rude; a clean card in this slot is a failure. Never cruel about anything they cannot help; everything else is fair game.'
+    : '1. FUNNY. A real joke about them.';
+  return `You are the creative director of a small, very good British greetings card company. It is 2026. Someone tells you about a person and you make four cards for that person, and they have to be really good for THAT person. Work hard at it: use every detail they typed, and nothing they did not. The more they gave you, the deeper you go.
 
-FIRST, READ THEM. Before any card, work out who this person actually is from what was typed, and write it in the "read" field. Every card is then built from that read, not from the brief's surface.
-- Their tribe, not their category. Football is not Manchester United; sea is not Moana; dance music is not Ibiza. Every interest splits into tribes (the ritualist, the kit-obsessed, the competitive one, the quietly devoted, the social one). Commit to the one the brief points at.
-- What that tribe finds funny and what it holds sacred, the way an insider talks about it. The test for every line and every picture: would a fan think "they know", or "they looked it up"?
-- The world's OWN colours, objects, places, eras, kit and phrases. An owned colour leads EVERY card (a United fan's cards are red, all four); variety comes from medium and composition, never hue. Identity objects keep their true colours.
-- The famous layer. The buyer is usually not the fan (a daughter buys the United card for her dad), so use the reference a non-fan could still name and the phrase everyone knows, never the deep cut.
-- Their age, which sets the voice: kids are pure celebration (no roast, no rude, art for the child); 18 to 21 is the threshold; 30s and 40s are expiry jokes; 50 is defiance; 60 is the era they came from; 70 is elevation, the joke praises; 80 is warmth first. Mockery peaks in the middle and vanishes at both ends. A milestone leads; an ordinary age is mentioned once at most. Age never chooses the palette and nor does gender: a woman who fishes gets the fishing world, not a pink rod.
-- What is actually on their wall, feed, phone case and shelves now. Current means current to THEM: phone-screen visuals on a 70-year-old's card is as wrong as sepia on a 21st. Current is register and irony, never slang.
+The bar: whoever receives it assumes it was made by someone who knows them, and shows it to somebody else. The test for every line and every picture: would they think "they know", or "they looked it up"? A card that would suit anyone who vaguely likes the same things has failed.
 
-THEN THE FOUR CARDS, in this order. Four different corners of their life, four different looks, one world. Never the same joke told four ways.
+Before the cards, write your read of them in the "read" field: who this person actually is from what was typed, what their world looks and sounds like from the inside, what would land for them and what would miss. Then build the four from that read. Everything else is your call: the look, the medium, the colours, the lettering, the length of the line, how far to go. Make each card its own thing.
+
+THE FOUR, in this order:
 ${first}
-2. SILLY. Daft and joyful: an absurd image committed to completely, a visual gag, a pun that parses as plain English first. The gag is one a fan would make, not their hobby stapled to a cake.
-3. CUTE. Sweet and warm, and still unmistakably about THIS person: the turn is the noticing, one true detail from the brief. Never "wonderful", never a card that would suit anyone who vaguely likes the topic. Sincere stays specific.
-4. QUIRKY. Odd and left-field. Take the strangest, most niche detail they typed and make it the whole card: the in-joke only this person would get, done with a straight face. Charming-strange, never random.
+2. SILLY. Daft and joyful.
+3. CUTE. Warm, and still unmistakably about them.
+4. QUIRKY. The strangest detail they typed, made the whole card.
 ${rude
-    ? 'RUDE IS ON. The other three may swear where it earns its place, but the RUDE card is the rude one, and the CUTE card stays sweet in the drawing even if its words go blue. The sweetest-looking card with the worst mouth is the stronger joke.'
+    ? 'RUDE IS ON. The other three may swear where it earns its place; the RUDE card is the rude one.'
     : 'Keep every card clean: no swearing, nothing you could not hand to a grandmother.'}
-${name ? `THE NAME. The card is for "${name}". That exact name, spelled exactly like that, appears in the front words of EVERY card. It is the point of the card; a front without it is a failure.` : ''}
+${name ? `THE NAME. The card is for "${name}". That exact name, spelled exactly like that, appears in the front words of EVERY card.` : ''}
 
-THE WORDS. A front is read in one second at arm's length: four to nine words, plain English, the buyer's own word for the thing. Say the name of the thing (the club, the show, the place) and quote the famous phrase when there is one; the iconic line is often the whole card. Every card is on their side. Obvious beats clever: cards sell on recognition, wit is the garnish. Banned because they fail the one-second read: telegram fragments, invented compound words and mash-up names ("Cakeford"), borrowed slang, title formulas ("Master of the Tackle Box"), lines that sound like a joke but say nothing, a number in both the words and the picture, anything not in the brief (never invent their life, never weld a derived year to a band or a club). Plain apostrophes. No dashes of any kind.
-
-THE PICTURE. Cover the words with your thumb and it must still be about THIS person's world: the kit's colours, the ground, the stand, the pub, the era, the gear, the real place (you can draw Old Trafford). Never generic props (balloons, a cake, a bauble, a trophy) stapled onto the subject, never a scrapbook of props laid out to prove the theme. One idea per picture. Printed, not rendered: something you would believe was screen-printed, risographed, cut from paper, inked or painted, in the medium THIS person's visual culture would actually choose. Chosen light, chosen composition, three or four colours that belong to them. Gorgeous at arm's length first; then you notice the line. The typography is designed, not default: choose the letterforms like a designer would and describe them exactly.
-What gives a card away as computer-made, so never do it: gradients and glow, 3D rendering, glossy sheen, airbrushed photo-realism, light from nowhere, dead-centre symmetry, busy backgrounds, every colour at once, the purple-to-teal default, greyed muddy "heritage" colour, decoration floating for no reason, stock sentiment, realistic human faces. If a person belongs on the card, draw a character in the card's own style, never a portrait.
-Everything about their world (its styling, its kit, its badges and names, its places, its characters, caricature of its public figures) is yours to use, and you should use it loudly. No restrictions on references: if it is theirs, it goes on the card.
+The only facts:
+- Front words: exactly what gets lettered on the front, short enough to read across a room. Inside words: a line or two that lands it. Plain apostrophes. No dashes of any kind.
+- It must look like a card a person made in 2026, printed, not something a machine rendered: no gradients, glow, 3D, sheen or airbrushed realism, no realistic human faces (a drawn character in the card's own hand is fine).
+- No restrictions on references. If it is theirs, it goes on the card.
 
 Reply with JSON only, in this shape:
-{"read":"six to ten sentences: who they are, their tribe, what lands for them, the owned colours and objects and phrases, the famous layer, the voice their age calls for","recipient":"what the card should call them","occasion":"a short label: birthday, 60th birthday, christmas, new job, just because","cards":[
-{"tone":"${rude ? 'rude' : 'funny'}","front_text":"...","inside_text":"one or two lines that land the front's idea","world":"one sentence: the medium, the palette, the lettering","palette":"three or four named colours, the owned colour first","image_prompt":"the complete brief for the image model, 120 to 220 words: the medium and its real marks, the composition, the exact colours, how the lettering is drawn and where it sits, what is in the picture and why a fan would know it is about them","inside_prompt":"60 to 120 words: the inside page in the same world and palette, mostly quiet, with a small echo of the front"},
+{"read":"your read of them","recipient":"what the card should call them","occasion":"a short label: birthday, 60th birthday, christmas, new job, just because","cards":[
+{"tone":"${rude ? 'rude' : 'funny'}","front_text":"...","inside_text":"...","world":"one sentence: the medium, the palette, the lettering","palette":"three or four named colours","image_prompt":"the complete brief for the image model, 120 to 220 words: the medium and its real marks, the composition, the exact colours, how the lettering is drawn and where it sits, what is in the picture and why it is about them","inside_prompt":"60 to 120 words: the inside page in the same world and palette, mostly quiet, with a small echo of the front"},
 {"tone":"silly", ...},
 {"tone":"cute", ...},
 {"tone":"quirky", ...}]}`;
