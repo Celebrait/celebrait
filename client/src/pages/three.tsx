@@ -141,8 +141,11 @@ export default function ThreePage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const started = useRef(false);
 
-  // A hand-off was already counted as landed (and started) by the doorway.
-  useEffect(() => { if (!arrived.go) makeStep('landed', { occasion: occasion || null }); }, [occasion, arrived.go]);
+  // Same reasoning as 'questions' below: the doorway counts a hand-off
+  // as landed and the once-per-page-load guard swallows this one, but a
+  // /create?go=1 address opened cold still needs its rung — otherwise
+  // the funnel can show more people answering than ever landing.
+  useEffect(() => { makeStep('landed', { occasion: occasion || null }); }, [occasion]);
 
   // THE WAIT, NARRATED (2026-12-06). Two acts, same as the old maker:
   // 'writing' while the concepts call is out, 'drawing' once the three
@@ -178,7 +181,7 @@ export default function ThreePage() {
     }
   };
 
-  const makeThree = async (opts?: { auto?: boolean }) => {
+  const makeThree = async () => {
     if (writing || brief.trim().length < 3) return;
     setError(null);
     setWriting(true);
@@ -192,8 +195,12 @@ export default function ThreePage() {
     clearPhoto();
     setScreen('wait');
     window.scrollTo({ top: 0 });
-    // A hand-off from the doorway already counted this step there.
-    if (!opts?.auto) makeStep('questions', { occasion: occasion || null });
+    // Fired unconditionally, hand-off included. The doorway counts this
+    // step too, but the hand-off is a client-side navigation, so
+    // make-steps' once-per-page-load guard swallows the second one — and
+    // a /create?go=1 address opened cold (a shared link, a check of
+    // ours) gets counted instead of silently missing a rung.
+    makeStep('questions', { occasion: occasion || null });
     try {
       const s: Set = await post('concepts', { brief: brief.trim(), name: name.trim() || undefined, rude, occasion: occasion || undefined });
       setSet(s);
@@ -241,7 +248,7 @@ export default function ThreePage() {
     // back to the doorway, see App.tsx.)
     const key = `three:auto:${arrived.occasion}:${arrived.brief}`;
     try { if (sessionStorage.getItem(key)) { setScreen('brief'); return; } sessionStorage.setItem(key, '1'); } catch { /* private mode: just run */ }
-    void makeThree({ auto: true });
+    void makeThree();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

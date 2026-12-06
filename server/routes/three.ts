@@ -291,10 +291,19 @@ export function registerThreeRoutes(app: Express): void {
       }));
       const recipient = (name || out.data.recipient || '').trim();
       const occ = (occasion || out.data.occasion || '').trim();
+      // NO 'questions' STEP HERE (removed 2026-12-06). This logged one
+      // every time a set was written, while the client logs one when the
+      // button is pressed — so every single journey wrote two rows and
+      // /admin/maker read "Answered the questions" at double. Worse, only
+      // the client row carries the traffic source, so the From Meta
+      // column stayed true while the total doubled, making Meta look like
+      // it supplied half the engagement it actually did. The client is
+      // the right place: it knows where the visitor came from, it fires
+      // before the navigation so a closed tab can't lose it, and nothing
+      // reads a set id off a 'questions' row.
       if (!req.get('x-own-check')) {
         logMakeSet({ setId, occasion: occ, tone: rude ? 'rude' : 'mix', recipient, interest: brief,
           fronts: list.map((c) => ({ front_text: c.front_text, art_direction: c.world, tone: c.tone })), costCents: cents });
-        logMakeStep('questions', { occasion: occ, setId });
       }
       console.log(`[THREE] set ${setId} written in ${ms}ms (${rude ? 'rude' : 'clean'}): ${list.map((c) => JSON.stringify(c.front_text)).join(' | ')}\n[THREE]   read: ${out.data.read.replace(/\s+/g, ' ').slice(0, 600)}`);
       res.json({ setId, recipient, occasion: occ, read: out.data.read, cards: list });
