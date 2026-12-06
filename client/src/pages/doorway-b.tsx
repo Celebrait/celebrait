@@ -81,12 +81,24 @@ function QuickIdea({ xmas, idea, onType, onGo, onQuestions }: { xmas: boolean; i
   const ready = idea.trim().length >= 3;
   return (
     <div className="mt-6 max-w-2xl">
-      <label htmlFor="quick-idea" className={`block text-[clamp(26px,4.4vw,44px)] leading-[1.1] text-balance ${DISPLAY}`}>
-        Tell us the card idea
-      </label>
-      <p className="mt-3 text-[15px] leading-relaxed text-keeper-body">
+      {/* Christmas leads with the promise, not the instruction (Aidan
+          2026-12-06: "This Christmas / Give them a card they'll keep").
+          The eyebrow above and this line read as one sentence, which is
+          what the eyebrow was written for on 27 November; the headline it
+          led into was swapped for the box on 2 December and the pair
+          stopped parsing ("This Christmas... Tell us the card idea").
+          His words, unchanged. Everyday /create keeps the instruction as
+          its headline: there is no occasion there to promise anything
+          about. A heading, not a <label>, because it no longer describes
+          the box, and in quick mode it is the page's only h1. */}
+      <h1 className={`block text-[clamp(26px,4.4vw,44px)] leading-[1.1] text-balance ${DISPLAY}`}>
+        {xmas ? <>Give them a card they&rsquo;ll keep</> : <>Tell us the card idea</>}
+      </h1>
+      {/* The instruction moves here and takes the label with it: this is
+          the sentence that actually describes what goes in the box. */}
+      <label htmlFor="quick-idea" className="mt-3 block text-[15px] leading-relaxed text-keeper-body">
         Who it&rsquo;s for and what they&rsquo;re like, in your own words. We design three {xmas ? 'Christmas ' : ''}cards from it.
-      </p>
+      </label>
       <p className="mt-4 min-h-[2.75em] text-[15px] leading-snug text-keeper-meta" aria-hidden="true">
         For example:{' '}
         <span key={ex} className="text-keeper-ink animate-in fade-in slide-in-from-bottom-1 duration-500 motion-reduce:animate-none">&ldquo;{IDEA_EXAMPLES[ex]}&rdquo;</span>
@@ -265,7 +277,7 @@ export default function DoorwayBPage() {
                 headline, read as one sentence, so it's sentence case, not the
                 house uppercase label. */}
             {xmas
-              ? <p className="text-[15px] font-semibold text-keeper-gold">This Christmas...</p>
+              ? <p className="text-[15px] font-semibold text-keeper-gold">This Christmas</p>
               : <p className={EYEBROW}>Unbinnable Greetings Cards</p>}
             {starting ? (
               <div className="mt-4 flex min-h-[300px] max-w-3xl items-center justify-center" role="status" aria-label="Loading the questions">
