@@ -25,6 +25,7 @@
 // are the old engine's, distilled from LESSONS_ENGINE.md and the card-lab
 // prompts; the mechanics (archetype pass, referee, floors, seam ledger)
 // are not carried over. Read the brief in directorPrompt() for the list.
+// No IP controls of any kind, at Aidan's instruction (2026-12-06, twice).
 //
 //   POST /api/three/concepts       the director: brief in, four cards out
 //   POST /api/three/render         one front
@@ -106,7 +107,7 @@ THE WORDS. A front is read in one second at arm's length: four to nine words, pl
 
 THE PICTURE. Cover the words with your thumb and it must still be about THIS person's world: the kit's colours, the ground, the stand, the pub, the era, the gear, the real place (you can draw Old Trafford). Never generic props (balloons, a cake, a bauble, a trophy) stapled onto the subject, never a scrapbook of props laid out to prove the theme. One idea per picture. Printed, not rendered: something you would believe was screen-printed, risographed, cut from paper, inked or painted, in the medium THIS person's visual culture would actually choose. Chosen light, chosen composition, three or four colours that belong to them. Gorgeous at arm's length first; then you notice the line. The typography is designed, not default: choose the letterforms like a designer would and describe them exactly.
 What gives a card away as computer-made, so never do it: gradients and glow, 3D rendering, glossy sheen, airbrushed photo-realism, light from nowhere, dead-centre symmetry, busy backgrounds, every colour at once, the purple-to-teal default, greyed muddy "heritage" colour, decoration floating for no reason, stock sentiment, realistic human faces. If a person belongs on the card, draw a character in the card's own style, never a portrait.
-The only things you may not draw: actual logos, crests and wordmarks; someone else's characters as themselves; a real private person's face. Everything else about a world (its styling, its kit, its places, caricature of public figures) is yours to use, and you should use it loudly.
+Everything about their world (its styling, its kit, its badges and names, its places, its characters, caricature of its public figures) is yours to use, and you should use it loudly. No restrictions on references: if it is theirs, it goes on the card.
 
 Reply with JSON only, in this shape:
 {"read":"six to ten sentences: who they are, their tribe, what lands for them, the owned colours and objects and phrases, the famous layer, the voice their age calls for","recipient":"what the card should call them","occasion":"a short label: birthday, 60th birthday, christmas, new job, just because","cards":[
