@@ -326,6 +326,10 @@ export class OpenAIImageProvider implements ImageProvider {
           n: 1,
           size: openaiSize(req.size) as any,
           quality: q,
+          // Same as the edit path above. The default ('auto') refused two
+          // of three fronts on a rude card for a single friend (2026-12-06);
+          // 'low' is OpenAI's less restrictive filter, still a filter.
+          moderation: 'low',
         } as any, {
           // The SDK's own defaults are a 10-minute timeout and two silent
           // retries — up to 30 minutes for one stalled call. Bound it.

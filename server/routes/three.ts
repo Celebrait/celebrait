@@ -92,13 +92,14 @@ Before the cards, write your read of them in the "read" field: who this person a
 
 THE THREE. You choose the three angles, from the read: the three that will land best for this person, their age, the occasion and who is giving it. Three different corners of their life, three different looks, three different kinds of card (a joke, a warm one, a daft one, a dry one, a sweet one, a proper roast: whatever THEY call for). Never the same idea told three ways. Give each a one-word label the buyer will understand at a glance (Funny, Warm, Daft, Dry, Sweet, Cheeky...). Everything else is your call: the look, the medium, the colours, the lettering, the length of the line, how far to go. Make each card its own thing.
 ${rude
-    ? 'RUDE IS ON. Exactly one of the three is properly rude: swearing, filth, savage honesty, the line their mates would not say in front of their nan. Label it "Rude" and make it the first card. It MUST be rude; a clean card there is a failure. Never cruel about anything they cannot help; everything else is fair game. The other two may swear where it earns its place.'
+    ? 'RUDE IS ON. Exactly one of the three is properly rude: swearing, savage honesty, the line their mates would not say in front of their nan. Label it "Rude" and make it the first card. It MUST be rude; a clean card there is a failure. Never cruel about anything they cannot help; everything else is fair game. The other two may swear where it earns its place.'
     : 'Keep every card clean: no swearing, nothing you could not hand to a grandmother.'}
 ${name ? `THE NAME. The card is for "${name}". That exact name, spelled exactly like that, appears in the front words of EVERY card.` : ''}
 
 The only facts:
 - Front words: exactly what gets lettered on the front, short enough to read across a room. Inside words: a line or two that lands it. Plain apostrophes. No dashes of any kind.
 - It must look like a card a person made in 2026, printed, not something a machine rendered: no gradients, glow, 3D, sheen or airbrushed realism, no realistic human faces (a drawn character in the card's own hand is fine).
+- The press refuses sex. Anything sexual in the words or the picture, or anything that reads as sexual, does not get drawn and they never see the card. Swearing prints fine. Rude means savage and foul-mouthed, never sexual.
 - No restrictions on references, none. If it is theirs, the REAL thing goes on the card: the actual club crest, the kit as it is with its sponsor, the ground's real name on the stand, the band's logo, the show's title, the character as themselves. Never swap the real badge for "red and white stripes", never write "without using official logos" or anything like it in an image brief; that is a failure. Name the real thing in the image brief and describe it accurately so it is drawn right.
 
 Reply with JSON only, in this shape:
@@ -195,6 +196,46 @@ function withName(frontText: string, name: string | undefined, setId: string, to
 
 const fail = (res: Response, status: number, message: string, code?: string) => res.status(status).json({ message, ...(code ? { code } : {}) });
 
+/** When the image model refuses a front on safety, one rewrite by the
+ *  director before giving up: same card, same person, same look, with the
+ *  thing the press refuses taken out. Seen first on a "single since July"
+ *  brief with Rude on (2026-12-06): the writer went sexual three runs out
+ *  of four and two of those fronts came back as grey tiles. Costs a cent
+ *  or two, only on a refusal. Returns null when the rewrite itself fails. */
+const rewriteSchema = z.object({
+  front_text: z.string().trim().min(1).max(120),
+  image_prompt: z.string().min(40).max(3000),
+  inside_text: z.string().max(300).default(''),
+});
+async function safeRewrite(card: { front_text: string; image_prompt: string; inside_text: string }, rude: boolean, name: string | undefined, setId: string): Promise<z.infer<typeof rewriteSchema> | null> {
+  if (!openai) return null;
+  const t0 = Date.now();
+  try {
+    const r = await openai.chat.completions.create({
+      model: DIRECTOR_MODEL,
+      max_completion_tokens: 3000,
+      response_format: { type: 'json_object' },
+      messages: [
+        { role: 'system', content: `You are the creative director of a small, very good British greetings card company. The press that prints our cards refused this one on safety. Rewrite it so it prints, and keep it the same card for the same person: the same joke and who it is on, the same look, medium, colours and lettering. Take out anything sexual, anything that reads as sexual, and anything hateful; that is what the press refuses. Swearing prints fine. ${rude ? 'This is the Rude card: keep it properly rude, savage and foul-mouthed, just not about sex.' : 'Keep it clean.'}${name ? ` The front words must still contain the exact name "${name}".` : ''} Plain apostrophes, no dashes of any kind. Reply with JSON only: {"front_text":"...","image_prompt":"...","inside_text":"..."}` },
+        { role: 'user', content: `FRONT WORDS: ${card.front_text}\n\nIMAGE BRIEF: ${card.image_prompt}\n\nINSIDE WORDS: ${card.inside_text || '(none)'}` },
+      ],
+    }, { timeout: 40_000 });
+    void logGeneration({ cardId: null, slot: SLOT, templateId: null, templateVersion: null, provider: 'openai', model: DIRECTOR_MODEL, quality: null, costCents: chatUsageCents(DIRECTOR_MODEL, r.usage), durationMs: Date.now() - t0, success: true, stage: 'director' });
+    const out = rewriteSchema.safeParse(JSON.parse(r.choices[0]?.message?.content ?? '{}'));
+    if (!out.success) return null;
+    return {
+      front_text: withName(stripAiDash(out.data.front_text).trim(), name, setId, rude ? 'Rude' : 'rewrite'),
+      image_prompt: stripAiDash(out.data.image_prompt),
+      inside_text: stripAiDash(out.data.inside_text).trim(),
+    };
+  } catch (err: any) {
+    console.error(`[THREE] safe rewrite for set ${setId} failed:`, err?.message ?? err);
+    return null;
+  }
+}
+
+const isSafetyRefusal = (err: any) => /safety|moderation|content_policy/i.test(String(err?.message ?? err?.code));
+
 export function registerThreeRoutes(app: Express): void {
   const gate = {
     concepts: requireGuestMaker('concepts'),
@@ -272,25 +313,51 @@ export function registerThreeRoutes(app: Express): void {
     slot: z.number().int().min(1).max(CARDS_PER_SET),
     image_prompt: z.string().min(20).max(3000),
     front_text: z.string().min(1).max(120),
+    // For the safe rewrite after a refusal: the inside goes with the front,
+    // and the rewrite has to know whether this is the Rude card.
+    inside_text: z.string().max(300).optional(),
+    rude: z.boolean().optional(),
+    name: z.string().trim().max(40).optional(),
   });
   app.post('/api/three/render', async (req: Request, res: Response) => {
     if (!(await gate.render(req, res))) return;
     const parsed = renderBody.safeParse(req.body);
     if (!parsed.success) return fail(res, 400, 'That card went missing. Start again.');
-    const { setId, slot, image_prompt, front_text } = parsed.data;
-    try {
+    const { setId, slot, image_prompt, front_text, inside_text = '', rude = false, name } = parsed.data;
+    const t0 = Date.now();
+    const draw = async (prompt: string, frontText: string) => {
       const result = await getProvider(IMAGE_PROVIDER).generate({
-        prompt: image_prompt + frontSuffix(front_text),
-        quality: IMAGE_QUALITY, size: '1024x1024', slot: SLOT, timeoutMs: CALL_TIMEOUT_MS,
+        prompt: prompt + frontSuffix(frontText),
+        // The second draw after a refusal gets what is left of the one
+        // request's budget, so the whole thing stays under Cloudflare's cut.
+        quality: IMAGE_QUALITY, size: '1024x1024', slot: SLOT, timeoutMs: Math.max(25_000, CALL_TIMEOUT_MS - (Date.now() - t0)),
       });
       void logGeneration({ cardId: null, slot: SLOT, templateId: null, templateVersion: null, provider: result.provider, model: result.model, quality: IMAGE_QUALITY, costCents: result.costCents, durationMs: result.durationMs, success: true, stage: 'front' });
       void keepThumb(req, setId, slot, result.imageUrl);
-      res.json({ imageUrl: result.imageUrl });
-    } catch (err: any) {
+      return result.imageUrl;
+    };
+    const failed = (err: any) => {
       void logGeneration({ cardId: null, slot: SLOT, templateId: null, templateVersion: null, provider: IMAGE_PROVIDER, model: IMAGE_PROVIDER, quality: IMAGE_QUALITY, costCents: 0, durationMs: 0, success: false, errorCode: err?.code ?? 'render-failed', stage: 'front' });
       console.error(`[THREE] front ${slot} of set ${setId} failed:`, err?.message ?? err);
-      const safety = /safety|moderation|content_policy/i.test(String(err?.message ?? err?.code));
-      fail(res, 502, safety ? "We couldn't draw that one. Try different words." : "That one didn't come out. Try it again.", safety ? 'safety' : 'server');
+    };
+    try {
+      res.json({ imageUrl: await draw(image_prompt, front_text) });
+    } catch (err: any) {
+      failed(err);
+      if (!isSafetyRefusal(err)) return fail(res, 502, "That one didn't come out. Try it again.", 'server');
+      // Refused. One safer rewrite, then one more draw. The page swaps in
+      // the new words so the inside and the save match what was drawn.
+      const safer = await safeRewrite({ front_text, image_prompt, inside_text }, rude, name, setId);
+      if (safer) {
+        try {
+          const imageUrl = await draw(safer.image_prompt, safer.front_text);
+          console.log(`[THREE] front ${slot} of set ${setId} redrawn safer: ${JSON.stringify(front_text)} -> ${JSON.stringify(safer.front_text)}`);
+          return res.json({ imageUrl, rewritten: safer });
+        } catch (again: any) {
+          failed(again);
+        }
+      }
+      fail(res, 502, "We couldn't draw that one. Try different words.", 'safety');
     }
   });
 
@@ -357,7 +424,8 @@ export function registerThreeRoutes(app: Express): void {
     } catch (err: any) {
       void logGeneration({ cardId: null, slot: SLOT, templateId: null, templateVersion: null, provider: IMAGE_PROVIDER, model: IMAGE_PROVIDER, quality: IMAGE_QUALITY, costCents: 0, durationMs: 0, success: false, errorCode: err?.code ?? 'render-failed', stage: 'inside' });
       console.error(`[THREE] inside of set ${setId} failed:`, err?.message ?? err);
-      fail(res, 502, "The inside didn't come out. Try it again.", 'server');
+      const safety = isSafetyRefusal(err);
+      fail(res, 502, safety ? "We couldn't draw those words. Change them and try again." : "The inside didn't come out. Try it again.", safety ? 'safety' : 'server');
     }
   });
 

@@ -131,7 +131,10 @@ export default function ThreePage() {
   const renderOne = async (s: Set, i: number) => {
     setCells((cs) => cs.map((c, j) => (j === i ? { busy: true } : c)));
     try {
-      const r = await post('render', { setId: s.setId, slot: i + 1, image_prompt: s.cards[i].image_prompt, front_text: s.cards[i].front_text });
+      const r = await post('render', { setId: s.setId, slot: i + 1, image_prompt: s.cards[i].image_prompt, front_text: s.cards[i].front_text, inside_text: s.cards[i].inside_text, rude: rude && i === 0, name: name.trim() || undefined });
+      // Refused by the image model and redrawn from safer words: the card
+      // takes the new words, so the inside and the save match the picture.
+      if (r.rewritten) setSet((prev) => (prev && prev.setId === s.setId ? { ...prev, cards: prev.cards.map((c, j) => (j === i ? { ...c, ...r.rewritten } : c)) } : prev));
       setCells((cs) => cs.map((c, j) => (j === i ? { url: r.imageUrl, busy: false } : c)));
       return true;
     } catch (e) {
