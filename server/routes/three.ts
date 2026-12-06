@@ -6,13 +6,18 @@
 //
 // So there is no archetype pass, no referee, no floors, no house style,
 // no shape table, no substring police. There is ONE creative director
-// call that reads what the buyer typed and writes three whole cards
-// (funny, silly, cute; rude on request), each in its own visual world,
-// INCLUDING the brief the image model is given. The server only appends
-// the exact words to letter and the fact that the image is the card
-// itself. Then three renders in parallel. That's the engine.
+// call that reads what the buyer typed and writes four whole cards
+// (funny, silly, cute, quirky; with Rude on, the funny one is replaced by
+// a properly rude one), each in its own visual world, INCLUDING the brief
+// the image model is given. The server only appends the exact words to
+// letter and the fact that the image is the card itself. Then four renders
+// in parallel. That's the engine.
 //
-//   POST /api/three/concepts       the director: brief in, three cards out
+// Aidan 2026-12-06, after the first live go: Rude on must ALWAYS give at
+// least one rude card (the first set came back clean); a quirky one; and
+// a name, if given, is on the front of every card without fail.
+//
+//   POST /api/three/concepts       the director: brief in, four cards out
 //   POST /api/three/render         one front
 //   POST /api/three/render-inside  the inside of the picked card
 //   POST /api/three/cards          keep it: a `cards` row, source 'maker',
@@ -49,24 +54,33 @@ const DIRECTOR_MODEL = process.env.THREE_FLOW_LLM?.trim() || 'gpt-5.4';
  *  with; this route doesn't read prompt_active either. */
 const IMAGE_PROVIDER = process.env.THREE_FLOW_IMAGE?.trim() || 'openai-2.5-flare';
 /** Medium, not low: the words are the product and low-tier lettering
- *  wobbles. About 5c a front, 16c a set, 21c a finished card. */
+ *  wobbles. About 5c a front, 21c a set, 27c a finished card. */
 const IMAGE_QUALITY: 'low' | 'medium' | 'high' = (process.env.THREE_FLOW_QUALITY?.trim() as 'low' | 'medium' | 'high') || 'medium';
 /** Under Cloudflare's 100 s cut, with room for the response. */
 const CALL_TIMEOUT_MS = 88_000;
 
-export const TONES = ['funny', 'silly', 'cute'] as const;
-export type Tone = (typeof TONES)[number];
+export const ALL_TONES = ['funny', 'rude', 'silly', 'cute', 'quirky'] as const;
+export type Tone = (typeof ALL_TONES)[number];
+/** The four a set is made of. Rude is the funny card with the gloves off,
+ *  so it takes the funny slot rather than making a fifth: the buyer who
+ *  turned Rude on wants a rude card, not a rude card they have to find. */
+export const tonesFor = (rude: boolean): readonly Tone[] => (rude ? ['rude', 'silly', 'cute', 'quirky'] : ['funny', 'silly', 'cute', 'quirky']);
 
-function directorPrompt(rude: boolean): string {
-  return `You are the creative director of a small, very good greetings card company. It is 2026. Someone tells you about a person and you make them three cards for that person. Everything about each card comes from what they typed: the joke, the picture, the colours, the lettering. Nothing generic, nothing you could sell to anyone else.
+function directorPrompt(rude: boolean, name: string | undefined): string {
+  const first = rude
+    ? '1. RUDE. Properly rude: swearing, filth, savage honesty, the line their mates would not say in front of their nan. This card MUST be rude; a clean card in this slot is a failure. Never cruel about anything they cannot help; everything else is fair game.'
+    : '1. FUNNY. A proper joke about them: specific, observed, the line their mates would screenshot. Deadpan beats wacky.';
+  return `You are the creative director of a small, very good greetings card company. It is 2026. Someone tells you about a person and you make them four cards for that person. Everything about each card comes from what they typed: the joke, the picture, the colours, the lettering. Nothing generic, nothing you could sell to anyone else.
 
-THE THREE CARDS, in this order:
-1. FUNNY. A proper joke about them: specific, observed, the line their mates would screenshot. Deadpan beats wacky.
+THE FOUR CARDS, in this order:
+${first}
 2. SILLY. Daft and joyful. An absurd image, a visual gag, a pun so bad it loops round to good, something childish done with total commitment.
 3. CUTE. Sweet and warm, makes them go "aww". It can still be witty, but its job is to be lovely about them.
+4. QUIRKY. Odd and left-field. Take the strangest, most niche detail they typed and make it the whole card: the in-joke only this person would get, done with a straight face. Charming-strange, never random.
 ${rude
-    ? 'RUDE IS ON. The buyer asked for rude: swearing, filth and savage honesty are welcome on all three. The CUTE card stays sweet in the drawing and goes rude in the words; that contrast is the joke. Never cruel about anything they cannot help; everything else is fair game.'
+    ? 'RUDE IS ON. The other three may swear where it earns its place, but the RUDE card is the rude one, and the CUTE card stays sweet in the drawing even if its words go blue.'
     : 'Keep every card clean: no swearing, nothing you could not hand to a grandmother.'}
+${name ? `THE NAME. The card is for "${name}". That exact name, spelled exactly like that, appears in the front words of EVERY card. It is the point of the card; a front without it is a failure.` : ''}
 
 HOW THEY LOOK. Each card is its own visual world, chosen for THIS person: a different medium, a different palette, a different kind of lettering from the other two. Think of what is actually on the shelves of a great independent card shop right now: risograph, bold screen-printed shapes, linocut, loose gouache, felt-tip scrawl, photo collage, sticker-sheet kitsch, 70s type revival, zine black-and-white, one huge word on a flat colour. Pick what the idea needs. The words are the product and the picture serves them. The typography is designed, not default: choose the letterforms like a designer would and describe them exactly.
 
@@ -76,9 +90,10 @@ Front words: short, eight at most, exactly what gets lettered. Inside words: one
 
 Reply with JSON only, in this shape:
 {"recipient":"what the card should call them","occasion":"a short label: birthday, 60th birthday, christmas, new job, just because","cards":[
-{"tone":"funny","front_text":"...","inside_text":"...","world":"one sentence: the medium, the palette, the lettering","palette":"three or four named colours","image_prompt":"the complete brief for the image model, 120 to 220 words: the medium and its real marks, the composition, the exact colours, how the lettering is drawn and where it sits, what is in the picture and why it is about them","inside_prompt":"60 to 120 words: the inside page in the same world and palette, mostly quiet, with a small echo of the front"},
+{"tone":"${rude ? 'rude' : 'funny'}","front_text":"...","inside_text":"...","world":"one sentence: the medium, the palette, the lettering","palette":"three or four named colours","image_prompt":"the complete brief for the image model, 120 to 220 words: the medium and its real marks, the composition, the exact colours, how the lettering is drawn and where it sits, what is in the picture and why it is about them","inside_prompt":"60 to 120 words: the inside page in the same world and palette, mostly quiet, with a small echo of the front"},
 {"tone":"silly", ...},
-{"tone":"cute", ...}]}`;
+{"tone":"cute", ...},
+{"tone":"quirky", ...}]}`;
 }
 
 /** What the server adds to every front brief, after the director's own. */
@@ -100,7 +115,7 @@ The inside page is left EMPTY for a handwritten message: no words, letters or nu
 This image IS the inside page of the card: flat, square, print-ready, filling the whole frame. No mock-up, no hands, no table.`;
 
 const cardSchema = z.object({
-  tone: z.enum(TONES),
+  tone: z.enum(ALL_TONES),
   front_text: z.string().min(1).max(120),
   inside_text: z.string().max(300).default(''),
   world: z.string().max(400).default(''),
@@ -111,7 +126,7 @@ const cardSchema = z.object({
 const directorSchema = z.object({
   recipient: z.string().max(60).default(''),
   occasion: z.string().max(60).default(''),
-  cards: z.array(cardSchema).min(3),
+  cards: z.array(cardSchema).min(4),
 });
 export type ThreeCard = z.infer<typeof cardSchema>;
 
@@ -140,6 +155,17 @@ async function keepThumb(req: Request, setId: string, slot: number, dataUrl: str
   } catch (err) {
     console.warn('[THREE] thumb failed (non-fatal):', (err as Error)?.message ?? err);
   }
+}
+
+/** A name the buyer typed is on every front, full stop. The director is
+ *  told so; this is the backstop for the one time it drifts. "Jess. We
+ *  know you run." is a shape the director reaches for itself, so the fix
+ *  reads as a line, not a patch. */
+function withName(frontText: string, name: string | undefined, setId: string, tone: Tone): string {
+  const n = name?.trim();
+  if (!n || frontText.toLowerCase().includes(n.toLowerCase())) return frontText;
+  console.warn(`[THREE] set ${setId}: ${tone} front lost the name, adding it: ${JSON.stringify(frontText)}`);
+  return `${n}. ${frontText}`;
 }
 
 const fail = (res: Response, status: number, message: string, code?: string) => res.status(status).json({ message, ...(code ? { code } : {}) });
@@ -172,7 +198,7 @@ export function registerThreeRoutes(app: Express): void {
         max_completion_tokens: 9000,
         response_format: { type: 'json_object' },
         messages: [
-          { role: 'system', content: directorPrompt(rude) },
+          { role: 'system', content: directorPrompt(rude, name) },
           { role: 'user', content: user },
         ],
       }, { timeout: CALL_TIMEOUT_MS });
@@ -186,11 +212,14 @@ export function registerThreeRoutes(app: Express): void {
         console.warn('[THREE] director JSON failed validation:', out.error.issues.slice(0, 3));
         return fail(res, 502, "That one didn't come out right. Give it another go.");
       }
-      // One of each, in order, whatever the model labelled them.
+      // One of each, in order, whatever the model labelled them. The slot
+      // decides the tone, so a "funny" card returned with Rude on is still
+      // shown as the rude one (and the prompt makes that slot rude).
+      const tones = tonesFor(rude);
       const byTone = (t: Tone) => out.data.cards.find((c) => c.tone === t);
-      const list = TONES.map((t, i) => byTone(t) ?? out.data.cards[i]).map((c) => ({
+      const list = tones.map((t, i) => ({ ...(byTone(t) ?? out.data.cards[i]), tone: t })).map((c) => ({
         ...c,
-        front_text: stripAiDash(c.front_text).trim(),
+        front_text: withName(stripAiDash(c.front_text).trim(), name, setId, c.tone),
         inside_text: stripAiDash(c.inside_text).trim(),
         image_prompt: stripAiDash(c.image_prompt),
         inside_prompt: stripAiDash(c.inside_prompt),
@@ -216,7 +245,7 @@ export function registerThreeRoutes(app: Express): void {
   // ── One front ──────────────────────────────────────────────────────
   const renderBody = z.object({
     setId: z.string().max(16),
-    slot: z.number().int().min(1).max(3),
+    slot: z.number().int().min(1).max(4),
     image_prompt: z.string().min(20).max(3000),
     front_text: z.string().min(1).max(120),
   });

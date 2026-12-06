@@ -1,8 +1,9 @@
 // client/src/pages/three.tsx — /create, THE THREE-CARD ROUTE REBUILT
 // (Aidan 2026-12-05: "build your own version... use absolutely nothing of
 // what I did"). One box: tell us about them. One switch: rude. One button.
-// Three cards come back, funny, silly and cute, each in its own look. Pick
-// one, settle the inside, send it. Engine: server/routes/three.ts.
+// Four cards come back, funny (or rude, with the switch on), silly, cute
+// and quirky, each in its own look. Pick one, settle the inside, send it.
+// Engine: server/routes/three.ts.
 //
 // Green only where it draws or pays (the house rule); violet for picks
 // and links. Card images are data URLs until the save, so a bare <img>
@@ -21,8 +22,8 @@ import { rackTokenKey } from '@/pages/buy';
 import { cardPrice, shippingPrice } from '@shared/pricing';
 import { formatMoney } from '@shared/market';
 
-type Tone = 'funny' | 'silly' | 'cute';
-const TONE_LABEL: Record<Tone, string> = { funny: 'Funny', silly: 'Silly', cute: 'Cute' };
+type Tone = 'funny' | 'rude' | 'silly' | 'cute' | 'quirky';
+const TONE_LABEL: Record<Tone, string> = { funny: 'Funny', rude: 'Rude', silly: 'Silly', cute: 'Cute', quirky: 'Quirky' };
 
 interface Concept {
   tone: Tone; front_text: string; inside_text: string; world: string; palette: string; image_prompt: string; inside_prompt: string;
@@ -57,10 +58,11 @@ async function post(path: string, body: unknown, ms = 95_000): Promise<any> {
 const WAIT_LINES = [
   'Reading what you wrote',
   'Finding the joke',
-  'Picking three looks',
-  'Drawing the funny one',
+  'Picking four looks',
+  'Drawing the first one',
   'Drawing the silly one',
   'Drawing the cute one',
+  'Drawing the quirky one',
   'Checking the lettering',
 ];
 
@@ -129,11 +131,11 @@ export default function ThreePage() {
     try {
       const s: Set = await post('concepts', { brief: brief.trim(), name: name.trim() || undefined, rude, occasion: occasion || undefined });
       setSet(s);
-      setCells([{ busy: true }, { busy: true }, { busy: true }]);
+      setCells(s.cards.map(() => ({ busy: true })));
       setWriting(false);
       setScreen('pick');
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      const results = await Promise.all([0, 1, 2].map((i) => renderOne(s, i)));
+      const results = await Promise.all(s.cards.map((_, i) => renderOne(s, i)));
       if (results.some(Boolean)) makeStep('drawn', { occasion: s.occasion || null, setId: s.setId });
     } catch (e) {
       setWriting(false);
@@ -183,10 +185,10 @@ export default function ThreePage() {
         <div className="mx-auto max-w-2xl">
           <LeadTimeNotice className="mb-6" occasion={occasion.toLowerCase()} />
           <h1 className="font-display text-[32px] font-bold leading-[1.05] tracking-[-0.02em] text-keeper-ink sm:text-[44px] [text-wrap:balance]">
-            Tell us about them.<br />We'll make three cards.
+            Tell us about them.<br />We'll make four cards.
           </h1>
           <p className="mt-3 text-[16px] leading-snug text-keeper-body">
-            One funny, one silly, one cute. Pick your favourite, add your words, we print it and post it. {price}.
+            One funny, one silly, one cute, one quirky. Pick your favourite, add your words, we print it and post it. {price}.
           </p>
 
           <label htmlFor="three-brief" className="mt-8 block text-[14px] font-semibold text-keeper-ink">Who is it for, and what are they like?</label>
@@ -223,7 +225,7 @@ export default function ThreePage() {
           >
             <span>
               <span className="block text-[15px] font-semibold text-keeper-ink">Rude {rude ? 'on' : 'off'}</span>
-              <span className="block text-[13px] text-keeper-body">{rude ? 'Swearing and filth allowed on all three. Not one for the kids.' : 'Clean cards. Turn this on for swearing and filth.'}</span>
+              <span className="block text-[13px] text-keeper-body">{rude ? 'The funny one becomes a properly rude one. Not for the kids.' : 'Clean cards. Turn this on and one of the four goes properly rude.'}</span>
             </span>
             <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${rude ? 'bg-brand' : 'bg-stone-300'}`} aria-hidden="true">
               <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform ${rude ? 'translate-x-5' : 'translate-x-0.5'}`} />
@@ -239,7 +241,7 @@ export default function ThreePage() {
             className="mt-6 inline-flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-cta px-6 text-[16px] font-semibold text-cta-foreground transition-colors hover:bg-cta-hover disabled:opacity-50"
             data-testid="three-make"
           >
-            {writing ? <><Loader2 className="h-5 w-5 animate-spin" /> {WAIT_LINES[Math.min(waitLine, 2)]}…</> : 'Make my three cards'}
+            {writing ? <><Loader2 className="h-5 w-5 animate-spin" /> {WAIT_LINES[Math.min(waitLine, 2)]}…</> : 'Make my four cards'}
           </button>
           <p className="mt-3 text-center text-[12px] text-keeper-meta">Free to make. About two minutes. You only pay if you send one.</p>
         </div>
@@ -247,7 +249,7 @@ export default function ThreePage() {
     );
   }
 
-  // ── Screen 2: the three ──────────────────────────────────────────
+  // ── Screen 2: the four ───────────────────────────────────────────
   if (screen === 'pick' && set) {
     const anyBusy = cells.some((c) => c.busy);
     return (
@@ -258,7 +260,7 @@ export default function ThreePage() {
           </h1>
           <p className="mt-2 text-[15px] text-keeper-body">{anyBusy ? `${WAIT_LINES[Math.max(3, waitLine)]}…` : 'Tap the one you like. You can change the inside next.'}</p>
         </div>
-        <div className="mt-8 grid gap-6 sm:grid-cols-3 sm:gap-5">
+        <div className="mt-8 grid gap-6 sm:grid-cols-2 sm:gap-5">
           {set.cards.map((c, i) => {
             const cell = cells[i] ?? { busy: true };
             return (
@@ -288,8 +290,8 @@ export default function ThreePage() {
                     )}
                   </div>
                 </button>
-                <span className={`mt-3 rounded-full px-3 py-1 text-[12px] font-semibold ${rude ? 'bg-keeper-ink text-white' : 'bg-brand-muted text-brand-dark'}`}>
-                  {TONE_LABEL[c.tone]}{rude ? ' · rude' : ''}
+                <span className="mt-3 rounded-full bg-brand-muted px-3 py-1 text-[12px] font-semibold text-brand-dark">
+                  {TONE_LABEL[c.tone]}
                 </span>
               </div>
             );
@@ -303,7 +305,7 @@ export default function ThreePage() {
             className="inline-flex h-12 items-center justify-center rounded-full border border-brand/40 bg-white px-6 text-[15px] font-semibold text-brand-dark transition-colors hover:border-brand hover:bg-brand-muted/40 disabled:opacity-50"
             data-testid="three-again"
           >
-            {writing ? 'Writing three more…' : 'Three more, same brief'}
+            {writing ? 'Writing four more…' : 'Four more, same brief'}
           </button>
           <button type="button" onClick={() => { setScreen('brief'); window.scrollTo({ top: 0 }); }} className="text-[14px] text-keeper-meta underline underline-offset-4 hover:text-keeper-ink">
             Change what you wrote
@@ -350,7 +352,7 @@ export default function ThreePage() {
               {finishing ? <><Loader2 className="h-5 w-5 animate-spin" /> Drawing the inside…</> : 'Finish the card'}
             </button>
             <button type="button" onClick={() => { setScreen('pick'); window.scrollTo({ top: 0 }); }} disabled={finishing} className="mt-4 block text-[14px] text-keeper-meta underline underline-offset-4 hover:text-keeper-ink sm:ml-4 sm:mt-0 sm:inline">
-              Back to the three
+              Back to the four
             </button>
           </div>
         </div>
