@@ -88,11 +88,21 @@ function Shell({ children }: { children: React.ReactNode }) {
 export default function ThreePage() {
   useSeo('/create');
   const [, navigate] = useLocation();
+  // THE HAND-OFF (2026-12-06): the Christmas doorway (pages/doorway-b.tsx)
+  // is the front door and this page makes the cards. It arrives with the
+  // brief in the query and go=1, and starts drawing without showing the
+  // box; "Change what you wrote" still opens the box, filled in.
+  const [arrived] = useState(() => {
+    try {
+      const q = new URLSearchParams(window.location.search);
+      return { go: q.has('go'), brief: (q.get('brief') ?? '').slice(0, 800), name: (q.get('name') ?? '').slice(0, 40), rude: q.get('rude') === '1', occasion: q.get('occasion')?.trim() || '' };
+    } catch { return { go: false, brief: '', name: '', rude: false, occasion: '' }; }
+  });
   const [screen, setScreen] = useState<Screen>('brief');
-  const [brief, setBrief] = useState('');
-  const [name, setName] = useState('');
-  const [rude, setRude] = useState(false);
-  const [occasion] = useState(() => { try { return new URLSearchParams(window.location.search).get('occasion')?.trim() || ''; } catch { return ''; } });
+  const [brief, setBrief] = useState(arrived.brief);
+  const [name, setName] = useState(arrived.name);
+  const [rude, setRude] = useState(arrived.rude);
+  const occasion = arrived.occasion;
   const [writing, setWriting] = useState(false);
   const [waitLine, setWaitLine] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -119,7 +129,8 @@ export default function ThreePage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const started = useRef(false);
 
-  useEffect(() => { makeStep('landed', { occasion: occasion || null }); }, [occasion]);
+  // A hand-off was already counted as landed (and started) by the doorway.
+  useEffect(() => { if (!arrived.go) makeStep('landed', { occasion: occasion || null }); }, [occasion, arrived.go]);
   // The wait copy ticks while anything is being written or drawn.
   const drawing = writing || cells.some((c) => c.busy);
   useEffect(() => {
@@ -143,7 +154,7 @@ export default function ThreePage() {
     }
   };
 
-  const makeThree = async () => {
+  const makeThree = async (opts?: { auto?: boolean }) => {
     if (writing || brief.trim().length < 3) return;
     setError(null);
     setWriting(true);
@@ -151,7 +162,8 @@ export default function ThreePage() {
     setInsideUrl(null);
     setSaved(null);
     clearPhoto();
-    makeStep('questions', { occasion: occasion || null });
+    // A hand-off from the doorway already counted this step there.
+    if (!opts?.auto) makeStep('questions', { occasion: occasion || null });
     try {
       const s: Set = await post('concepts', { brief: brief.trim(), name: name.trim() || undefined, rude, occasion: occasion || undefined });
       setSet(s);
@@ -166,6 +178,20 @@ export default function ThreePage() {
       setError(friendlyError(e, "That didn't work. Give it another go."));
     }
   };
+
+  const autoRan = useRef(false);
+  useEffect(() => {
+    if (!arrived.go || autoRan.current || arrived.brief.trim().length < 3) return;
+    autoRan.current = true;
+    // Once per brief per tab: a refresh or the back button lands on the box,
+    // filled in, instead of spending another set. (The address is left
+    // alone: taking go=1 off it would route a Christmas arrival straight
+    // back to the doorway, see App.tsx.)
+    const key = `three:auto:${arrived.occasion}:${arrived.brief}`;
+    try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch { /* private mode: just run */ }
+    void makeThree({ auto: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const clearPhoto = () => {
     setPhotoSrc(null); setPhoto(null); setPhotoNote(null); setPhotoOverride(false);
@@ -250,6 +276,24 @@ export default function ThreePage() {
   const price = `${formatMoney(cardPrice('maker'))} + ${formatMoney(shippingPrice())} postage`;
 
   // ── Screen 1: the brief ──────────────────────────────────────────
+  // A hand-off from the doorway: they have just typed it there, so the box
+  // is not shown again; the wait reads straight on from the doorway's
+  // button until the three are written.
+  if (screen === 'brief' && arrived.go && writing) {
+    const whose = name.trim() ? `${name.trim()}'s` : 'their';
+    return (
+      <Shell>
+        <div className="mx-auto max-w-2xl pt-6 text-center" role="status">
+          <Loader2 className="mx-auto h-8 w-8 animate-spin text-brand" />
+          <h1 className="mt-5 font-display text-[30px] font-bold leading-[1.05] tracking-[-0.02em] text-keeper-ink sm:text-[40px] [text-wrap:balance]">
+            Writing {whose} cards
+          </h1>
+          <p className="mt-3 text-[16px] text-keeper-body">{WAIT_LINES[Math.min(waitLine, 2)]}…</p>
+        </div>
+      </Shell>
+    );
+  }
+
   if (screen === 'brief') {
     return (
       <Shell>
@@ -307,7 +351,7 @@ export default function ThreePage() {
 
           <button
             type="button"
-            onClick={makeThree}
+            onClick={() => void makeThree()}
             disabled={writing || brief.trim().length < 3}
             className="mt-6 inline-flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-cta px-6 text-[16px] font-semibold text-cta-foreground transition-colors hover:bg-cta-hover disabled:opacity-50"
             data-testid="three-make"
@@ -371,7 +415,7 @@ export default function ThreePage() {
         <div className="mt-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
           <button
             type="button"
-            onClick={makeThree}
+            onClick={() => void makeThree()}
             disabled={writing || anyBusy}
             className="inline-flex h-12 items-center justify-center rounded-full border border-brand/40 bg-white px-6 text-[15px] font-semibold text-brand-dark transition-colors hover:border-brand hover:bg-brand-muted/40 disabled:opacity-50"
             data-testid="three-again"

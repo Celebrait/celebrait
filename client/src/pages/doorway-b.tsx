@@ -17,7 +17,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { Sparkles, Loader2 } from 'lucide-react';
 import { useReducedMotion } from 'framer-motion';
-import { BriefQuestions, readBriefFromSearch, briefToSearch, briefFromIdea, type Brief } from '@/components/brief-questions';
+import { BriefQuestions, readBriefFromSearch, briefToSearch, briefFromIdea, ideaName, type Brief } from '@/components/brief-questions';
 import { ShimmerWord } from '@/pages/landing-keeper';
 import { KeeperHeader } from '@/components/landing/keeper-header';
 import { MadeCardsRow } from '@/components/made-cards-row';
@@ -79,7 +79,9 @@ function QuickIdea({ xmas, idea, onType, onGo, onQuestions }: { xmas: boolean; i
         For example:{' '}
         <span key={ex} className="text-keeper-ink animate-in fade-in slide-in-from-bottom-1 duration-500 motion-reduce:animate-none">&ldquo;{IDEA_EXAMPLES[ex]}&rdquo;</span>
       </p>
-      <textarea id="quick-idea" value={idea} onChange={(e) => onType(e.target.value.slice(0, 160))} rows={3} maxLength={160}
+      {/* 800, not 160: the old engine took one line, the new one reads a
+          paragraph and gets better the more it is given. */}
+      <textarea id="quick-idea" value={idea} onChange={(e) => onType(e.target.value.slice(0, 800))} rows={4} maxLength={800}
         placeholder="Type it the way you'd say it" autoFocus
         onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (ready) onGo(); } }}
         className="mt-3 block w-full resize-none rounded-2xl border border-keeper-hair bg-white px-4 py-3.5 text-[17px] leading-snug text-keeper-ink placeholder:text-keeper-meta focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30"
@@ -96,6 +98,31 @@ function QuickIdea({ xmas, idea, onType, onGo, onQuestions }: { xmas: boolean; i
       </button>
     </div>
   );
+}
+
+/** THE HAND-OFF (2026-12-06). This page is the front door; the cards are
+ *  made by the rebuilt route (pages/three.tsx, /api/three), which takes
+ *  the brief as words. The quick box's words go as typed; the questions'
+ *  answers are folded into one plain sentence the director reads like
+ *  anything else a person might type. go=1 opens that page straight on
+ *  the drawing, and keeps it off this doorway when the occasion is
+ *  Christmas (App.tsx). */
+function engineHref(brief: string, name: string, occasion: string): string {
+  const q = new URLSearchParams({ go: '1', brief: brief.trim().slice(0, 800) });
+  if (occasion) q.set('occasion', occasion);
+  if (name.trim()) q.set('name', name.trim().slice(0, 40));
+  return `/create?${q.toString()}`;
+}
+/** The last question, "their name on the front?": the role word, the
+ *  name they typed, or nothing. The new engine puts whatever this is on
+ *  every front. */
+const frontName = (b: Brief): string => (b.front === 'role' ? b.who.trim() : b.front === 'name' ? b.name.trim() : '');
+function briefToWords(b: Brief): string {
+  const who = b.who.trim().toLowerCase();
+  const lead = who && who !== 'someone else' ? `My ${who}${b.age ? `, ${b.age}` : ''}.` : b.age ? `They are ${b.age}.` : '';
+  const cant = b.cant.trim() ? ` Please steer clear of ${b.cant.trim()}.` : '';
+  const vibe = b.vibe ? ` The vibe they would want: ${b.vibe}.` : '';
+  return `${lead} ${b.thing.trim()}${/[.!?]$/.test(b.thing.trim()) ? '' : '.'}${cant}${vibe}`.trim();
 }
 
 /** The drifting wall — the rack's cards, interleaved across occasions,
@@ -271,9 +298,7 @@ export default function DoorwayBPage() {
                   const b = briefFromIdea(idea, xmas ? 'christmas' : (brief.occasion || 'birthday'));
                   makeStep('answered', { occasion: xmas ? 'christmas' : b.occasion, detail: 'idea' });
                   makeStep('questions', { occasion: xmas ? 'christmas' : b.occasion });
-                  // idea=1 tells /make the thing is a free line with who and
-                  // tone inside it, not an answer to "what's their thing?".
-                  navigate(`/make?${briefToSearch(b)}&idea=1&go=1`);
+                  navigate(engineHref(idea, ideaName(idea) ?? '', b.occasion));
                 }} />
             ) : (
               /* Get started swaps the copy for the questions, one at a
@@ -284,7 +309,7 @@ export default function DoorwayBPage() {
                   hide={xmas ? ['occasion'] : undefined}
                   onStepChange={countAnswered}
                   initialStep={!brief.who ? 0 : xmas || !brief.occasion ? 1 : 2}
-                  onDone={(b) => { makeStep('questions', { occasion: xmas ? 'christmas' : b.occasion || null }); navigate(`/make?${briefToSearch(b)}&go=1`); }} />
+                  onDone={(b) => { makeStep('questions', { occasion: xmas ? 'christmas' : b.occasion || null }); navigate(engineHref(briefToWords(b), frontName(b), xmas ? 'christmas' : b.occasion)); }} />
                 {/* The hand-off (go=1) skips /make's brief panel, so this
                     is the last screen before the three are drawn: the same
                     honest line the photo route shows before its spend
@@ -301,6 +326,12 @@ export default function DoorwayBPage() {
                 {!xmas && <>
                 <span className="mx-2 text-keeper-hair">|</span>
                 <Link href="/photo" className="font-medium text-keeper-ink underline decoration-keeper-hair underline-offset-4 transition-colors hover:text-keeper-gold hover:decoration-keeper-gold">Got a photo of them? Put them in the picture →</Link>
+                </>}
+                {/* The Christmas page is the special route, not the only one
+                    (Aidan 2026-12-06: "make it clear it ain't just for Xmas"). */}
+                {xmas && <>
+                <span className="mx-2 text-keeper-hair">|</span>
+                <Link href="/create" className="font-medium text-keeper-ink underline decoration-keeper-hair underline-offset-4 transition-colors hover:text-keeper-gold hover:decoration-keeper-gold">Not a Christmas card? Birthdays and everything else, this way →</Link>
                 </>}
               </p>
               {/* Back from "Make another", or back another day: the cards
@@ -336,7 +367,7 @@ export default function DoorwayBPage() {
             <div className="mt-3 pl-6 md:pl-[max(1.5rem,calc((100vw-72rem)/2+1.5rem))]">
               {/* Names on most, people in some (Aidan 2026-11-19). While the
                   rack sells, the everyday page still shows the rack. */}
-              {xmas ? <CardDrift cards={CHRISTMAS_WALL} makeHref="/make?occasion=christmas" onMake={backToTheBox} />
+              {xmas ? <CardDrift cards={CHRISTMAS_WALL} makeHref="/create?occasion=christmas" onMake={backToTheBox} />
                 : rack ? <CardDrift />
                 : <CardDrift cards={MAKER_WALL} />}
             </div>

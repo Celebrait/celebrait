@@ -41,29 +41,43 @@
 // names are OURS, as before. ?v=2 because the file names are unchanged and
 // a cached old front would show old words. The notes above about cameo
 // and front-word scripts describe the previous set.
+// REDRAWN AGAIN 2026-12-06. The Christmas page now hands its brief to the
+// rebuilt /create engine (one director call, three cards with the tone
+// chosen per person, a name on every front), so the wall had to show what
+// that engine makes or it would be a promise of the old one. All fourteen
+// are its real output from one typed brief each (scratchpad xmas-wall.mjs,
+// results in marketing/three-tests-2026-12-06/xmas-wall-redraw.json), the
+// front picked by slot so the three tones are spread across the wall. Four
+// (02 Grandad, 06 Nan, 08 Tom, 11 Jess) went through the engine's own photo
+// step from the made-up portraits in marketing/engine-tests/walls/
+// portraits, because the new route draws a real person in again. Still
+// NOBODY REAL. The insides are the same engine's inside_text drawn by its
+// render-inside route. ?v=3 for the same reason as ?v=2.
 import type { CatalogueCard } from '@/components/catalogue/rack-wall';
 
+// The front words as one line each (alt text and the open-card title only;
+// the picture carries the real lettering).
 const FRONTS: string[] = [
-  "Merry Christmas, Dad. Course open, probably.", // funny
-  "Nobody grows a marrow like you.", // lovely
-  "Marathon. Mentioned. Again.", // quirky
-  "Merry Christmas, Mum. Gin first.", // funny
-  "Nobody does darts like you, Dave.", // lovely
-  "Cyclist. Lycra. Flat white.", // quirky
-  "Merry Christmas, Nan. Alfie still runs this place.", // funny
-  "Nobody bakes like you.", // lovely
-  "Dad. Golfer. Weather commentator.", // quirky
-  "Merry Christmas. Lycra weather again.", // funny
-  "Proud of every marathon.", // lovely
-  "Grandad. Marrow man. Allotment royalty.", // quirky
-  "Merry Christmas, mate. Kebab first, doubles later.", // funny
-  "Nan, Alfie picked the best one.", // lovely
+  "Dad, Christmas golf report: course still to blame", // 01 Dad: funny
+  "Grandad, Even your marrows are having a bigger Christmas than the rest of us", // 02 Grandad: daft · drawn in from a made-up portrait
+  "Priya, Merry Christmas, This could have been a text but it arrived as a 4 minute festive voice note", // 03 Priya: daft
+  "Mum, Christmas runs to your timetable. Gin at five. No appeals.", // 04 Mum: funny
+  "Dave, Even your Christmas jumper knows no fear.", // 05 Dave: cheeky
+  "Nan, Alfie says Merry Christmas, and everyone else says yes love", // 06 Nan: cheeky · drawn in from a made-up portrait
+  "Mike, 5am. Lycra. Strava. It must be Christmas.", // 07 Mike: cheeky
+  "Tom, two Christmas pints in, strictly convinced he's unbelievable", // 08 Tom: cheeky · drawn in from a made-up portrait
+  "Claire, No one has ever accidentally just popped into a garden centre with you", // 09 Claire: daft
+  "Isla, Santa heard you want a T-Rex for Christmas", // 10 Isla: funny
+  "Jess, Christmas, Taylor's Version", // 11 Jess: warm · drawn in from a made-up portrait
+  "Raj, Office by day, karaoke icon by night", // 12 Raj: daft
+  "Sam, one does not simply improve on your roast potatoes.", // 13 Sam: funny
+  "Miss Hughes, You are the Christmas miracle", // 14 Miss Hughes: warm
 ];
 
 export const CHRISTMAS_WALL: CatalogueCard[] = FRONTS.map((front_text, i) => ({
   id: -(i + 1),
   front_text,
-  imageUrl: `/xmas-wall/${String(i + 1).padStart(2, '0')}.webp?v=2`,
-  insideImageUrl: `/xmas-wall/${String(i + 1).padStart(2, '0')}-inside.webp?v=2`,
+  imageUrl: `/xmas-wall/${String(i + 1).padStart(2, '0')}.webp?v=3`,
+  insideImageUrl: `/xmas-wall/${String(i + 1).padStart(2, '0')}-inside.webp?v=3`,
   published: false,
 }));

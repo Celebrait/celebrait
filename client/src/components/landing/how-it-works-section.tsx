@@ -93,15 +93,21 @@ const MAKER_SETS: Record<'default' | 'christmas', MakerSet> = {
     ],
   },
   christmas: {
-    fronts: ['/hiw/xmas-dad-1.webp', '/hiw/xmas-dad-2.webp', '/hiw/xmas-dad-3.webp'],
-    pick: 1, // "Unexpected item in the bagging area."
-    inside: '/hiw/xmas-dad-inside.webp',
+    // REDRAWN 2026-12-06 through the rebuilt /create engine, which this page
+    // now hands its brief to: the same Dave line below, three cards with the
+    // tone chosen per card, the Warm one picked, the photo step and the
+    // inside run by the engine's own routes (scratchpad xmas-wall.mjs hiw
+    // mode). ?v=2: same file names as the old-engine set, so a cached old
+    // card would show old words next to the new ones.
+    fronts: ['/hiw/xmas-dad-1.webp?v=2', '/hiw/xmas-dad-2.webp?v=2', '/hiw/xmas-dad-3.webp?v=2'],
+    pick: 1, // "Merry Christmas, Dave, king of the shed, master of the air fryer, guardian of the 1994 house price"
+    inside: '/hiw/xmas-dad-inside.webp?v=2',
     who: 'Dad',
-    pickAlt: 'Unexpected item in the bagging area',
+    pickAlt: 'Merry Christmas, Dave, king of the shed, master of the air fryer, guardian of the 1994 house price',
     // The engine's real redraw of the picked card from the ad's own
-    // (generated, nobody real) photo of Dad: same route a customer's
-    // photo takes on /make (cameoMode 'redraw'), run once 2026-11-18.
-    cameo: { photo: '/hiw/xmas-dad-photo.webp', front: '/hiw/xmas-dad-cameo.webp' },
+    // (generated, nobody real) photo of Dad: same photo step a customer's
+    // photo takes on /create.
+    cameo: { photo: '/hiw/xmas-dad-photo.webp', front: '/hiw/xmas-dad-cameo.webp?v=2' },
     questions: [
       { q: "Who's it for?", a: 'Dad' },
       { q: 'How old', a: '60' },

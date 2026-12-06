@@ -31,7 +31,7 @@
 // chunk shows the fallback, because wouter doesn't render unmatched
 // branches.
 
-import { Switch, Route, Redirect, useLocation } from "wouter";
+import { Switch, Route, Redirect, useLocation, useSearch } from "wouter";
 import { useEffect, useState } from 'react';
 import { clearStaleChunkGuard } from '@/lib/stale-chunk';
 import { useSeo } from "@/lib/use-seo";
@@ -166,6 +166,18 @@ const AdminGuidedMakerPage = lazy(() => import("@/pages/admin-guided-maker"));
 // one box, one switch, three cards. The old doorway and /make stay in the
 // tree, unlinked, for comparison.
 const ThreePage = lazy(() => import("@/pages/three"));
+// Christmas lands on the ORIGINAL doorway (Aidan 2026-12-06: "OG q and
+// carousel"): the quick box, the questions behind it, and the carousel of
+// Christmas cards that open onto real insides. Its hand-off (go=1, the
+// brief in the query) and every other /create get the rebuilt page, which
+// is the NEW engine: the doorway is the front door, pages/three.tsx makes
+// the cards ("wire the OG page to the new engine").
+const DoorwayBPage = lazy(() => import("@/pages/doorway-b"));
+function CreatePage() {
+  const q = new URLSearchParams(useSearch());
+  const doorway = q.get('occasion') === 'christmas' && !q.has('go');
+  return doorway ? <DoorwayBPage /> : <ThreePage />;
+}
 const GalleryPage = lazy(() => import("@/pages/gallery"));
 const GalleryStoryPage = lazy(() => import("@/pages/gallery-story"));
 const StoriesPage = lazy(() => import("@/pages/stories"));
@@ -286,7 +298,7 @@ function Router() {
           <Route path="/photo" component={PhotoFront} />
           <Route path="/create">
             <MakerRoute>
-              <ThreePage />
+              <CreatePage />
             </MakerRoute>
           </Route>
           {/* Legacy /keeper alias → same page, so old links still resolve. */}
