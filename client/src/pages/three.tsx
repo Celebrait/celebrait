@@ -428,9 +428,14 @@ export default function ThreePage() {
                     )}
                   </div>
                 </button>
-                <span className="mt-3 rounded-full bg-brand-muted px-3 py-1 text-[12px] font-semibold text-brand-dark">
-                  {c.tone}
-                </span>
+                {/* The tone label is NOT shown (Aidan 2026-12-06: "not
+                    super keen on funny, rude tags etc"). The model still
+                    picks an angle per card and still returns it — the
+                    pick step logs it, and it is how a set is read back in
+                    /admin/maker — but a chip saying "Funny" tells the
+                    buyer how to feel about a card they can see perfectly
+                    well, and labels the weaker ones as consolation
+                    prizes. Three cards, no scoreboard. */}
               </div>
             );
           })}

@@ -96,8 +96,17 @@ function QuickIdea({ xmas, idea, onType, onGo, onQuestions }: { xmas: boolean; i
       </h1>
       {/* The instruction moves here and takes the label with it: this is
           the sentence that actually describes what goes in the box. */}
+      {/* The mechanic, in one breath (Aidan 2026-12-06: "make it super
+          clear that they just type who its for and an idea, and we'll
+          spin up 3 ideas"). The old line described the input and left
+          the output vague. This one says all three things an ad visitor
+          needs before they will type: what to give us, that giving it is
+          the whole job, and what comes back. "That's it" is doing real
+          work — the funnel says people leave before touching anything,
+          and the commonest reason is expecting to be made to fill in a
+          form. */}
       <label htmlFor="quick-idea" className="mt-3 block text-[15px] leading-relaxed text-keeper-body">
-        Who it&rsquo;s for and what they&rsquo;re like, in your own words. We design three {xmas ? 'Christmas ' : ''}cards from it.
+        Just type who it&rsquo;s for and your idea. That&rsquo;s it. We&rsquo;ll come back with three different {xmas ? 'Christmas ' : ''}cards and you pick your favourite.
       </label>
       <p className="mt-4 min-h-[2.75em] text-[15px] leading-snug text-keeper-meta" aria-hidden="true">
         For example:{' '}

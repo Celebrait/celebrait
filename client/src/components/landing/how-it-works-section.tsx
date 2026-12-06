@@ -157,8 +157,13 @@ const COPY: Record<Door | 'makerChristmas', { eyebrow: string; heading: string; 
     beats: [
       // The four headings are Aidan's own words (2026-11-19); the lines
       // under them only add what the heading has not already said.
-      { label: 'Tell us the card idea', body: "Who it's for and what they're like, in your own words." },
-      { label: 'Get three bespoke designs in under a minute', body: 'Written and drawn from what you typed.' },
+      // The headings are Aidan's (2026-11-19) and stay as they are; the
+      // bodies are ours, so step one now says the same thing the box
+      // above says, in the same words. He asked for the mechanic to be
+      // unmistakable, and a visitor who scrolls past the box reads these
+      // four lines instead of it.
+      { label: 'Tell us the card idea', body: 'Just who it’s for and your idea. One line is plenty.' },
+      { label: 'Get three bespoke designs in under a minute', body: 'Three different cards, written and drawn from what you typed. You pick your favourite.' },
       // The photo step (Aidan 2026-11-18). First built as step 4, then
       // swapped with the inside ("swap 3/4") so the page runs in the
       // maker's own order: pick, photo if you like, then the inside.
