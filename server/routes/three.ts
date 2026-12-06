@@ -99,7 +99,7 @@ ${name ? `THE NAME. The card is for "${name}". That exact name, spelled exactly 
 The only facts:
 - Front words: exactly what gets lettered on the front, short enough to read across a room. Inside words: a line or two that lands it. Plain apostrophes. No dashes of any kind.
 - It must look like a card a person made in 2026, printed, not something a machine rendered: no gradients, glow, 3D, sheen or airbrushed realism, no realistic human faces (a drawn character in the card's own hand is fine).
-- No restrictions on references. If it is theirs, it goes on the card.
+- No restrictions on references, none. If it is theirs, the REAL thing goes on the card: the actual club crest, the kit as it is with its sponsor, the ground's real name on the stand, the band's logo, the show's title, the character as themselves. Never swap the real badge for "red and white stripes", never write "without using official logos" or anything like it in an image brief; that is a failure. Name the real thing in the image brief and describe it accurately so it is drawn right.
 
 Reply with JSON only, in this shape:
 {"read":"your read of them","recipient":"what the card should call them","occasion":"a short label: birthday, 60th birthday, christmas, new job, just because","cards":[
@@ -111,8 +111,8 @@ Reply with JSON only, in this shape:
 /** What the server adds to every front brief, after the director's own. */
 const frontSuffix = (frontText: string) => `
 
-THE WORDS ON THE FRONT, lettered exactly and nothing else written anywhere on the card: "${frontText}"
-Every letter correctly spelled and fully formed. The lettering sits well inside the edges with clear space around it; nothing is cut off.
+THE WORDS ON THE FRONT, lettered exactly: "${frontText}"
+Every letter correctly spelled and fully formed. The lettering sits well inside the edges with clear space around it; nothing is cut off. No other lettering on the card except words that belong to real things in the picture (a club name on a scarf, a crest, a sign, a shirt), drawn as they really are.
 This image IS the front of the card: a flat, square, print-ready design filling the whole frame. No mock-up, no table, no hands, no envelope, no frame, no border, no second card.`;
 
 /** The photo step. A REDRAW from the director's brief with the photo
