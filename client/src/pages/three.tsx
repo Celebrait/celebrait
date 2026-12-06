@@ -263,7 +263,14 @@ export default function ThreePage() {
     setPicked(i);
     setInsideText(set.cards[i].inside_text);
     setInsideBlank(false);
-    makeStep('picked', { occasion: set.occasion || null, setId: set.setId, detail: set.cards[i].tone });
+    // detail = the SLOT, not the tone. /admin/maker highlights the
+    // chosen card with `picked === String(i + 1)` (pages/admin-maker.tsx),
+    // the shape the old maker has always logged, so a tone word here
+    // simply never matched and no set on this route showed which of the
+    // three won. Nothing is lost by the swap: each card's tone is
+    // already on its own row in make_sets.fronts, and the page prints it
+    // beside the card either way.
+    makeStep('picked', { occasion: set.occasion || null, setId: set.setId, detail: String(i + 1) });
     setScreen('photo');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -357,14 +364,17 @@ export default function ThreePage() {
             {act === 'writing' ? `Writing ${whose} cards` : `Drawing ${whose} cards`}
           </h1>
           <p className="mt-3 max-w-[440px] text-[13px] leading-relaxed text-keeper-meta">
-            Usually a minute or two. We write three cards first, then draw all three, then show you the set together.
+            {/* Aidan 2026-12-06: "usually takes less than a minute to
+                draw all 3". Said as it is, not padded — a promise of
+                "a minute or two" makes a 40-second wait feel slow. */}
+            Usually under a minute. We write three cards first, then draw all three, then show you the set together.
           </p>
           <WaitTiles />
           <div className="mt-8 w-full">
-            {/* 100 s, not the maker's 55: this route promises a minute
-                or two, so it mustn't call itself slow inside its own
-                promise. */}
-            <NarrationBeats act={act} beats={waitBeats} landed={landed} elapsedS={elapsedS} slowFrom={100} />
+            {/* 75 s: the promise above is under a minute, and the line
+                must come after it has been broken, not before. (The old
+                maker promises 30–45 s and flags at 55, same gap.) */}
+            <NarrationBeats act={act} beats={waitBeats} landed={landed} elapsedS={elapsedS} slowFrom={75} />
           </div>
         </div>
       </Shell>
@@ -397,7 +407,12 @@ export default function ThreePage() {
           />
           <p className="mt-1.5 text-[12px] text-keeper-meta">The more real it is, the better the cards. In-jokes welcome.</p>
 
-          <label htmlFor="three-name" className="mt-6 block text-[14px] font-semibold text-keeper-ink">What should the card call them? <span className="font-normal text-keeper-meta">optional</span></label>
+          {/* Aidan's words, 2026-12-06. The old label asked what to call
+              them without saying where it goes; this one says the thing
+              worth knowing — a name typed here lands on all three
+              fronts. The "optional" tag is gone because the question
+              now carries its own no: leave it blank and there isn't one. */}
+          <label htmlFor="three-name" className="mt-6 block text-[14px] font-semibold text-keeper-ink">Do you want their name on the front?</label>
           <input
             id="three-name"
             value={name}
