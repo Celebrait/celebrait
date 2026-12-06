@@ -112,7 +112,7 @@ Reply with JSON only, in this shape:
 const frontSuffix = (frontText: string) => `
 
 THE WORDS ON THE FRONT, lettered exactly: "${frontText}"
-Every letter correctly spelled and fully formed. The lettering sits well inside the edges with clear space around it; nothing is cut off. No other lettering on the card except words that belong to real things in the picture (a club name on a scarf, a crest, a sign, a shirt), drawn as they really are.
+Every letter correctly spelled and fully formed. The lettering sits well inside the edges with clear space around it; nothing is cut off. No other lettering anywhere, unless it is genuinely part of a thing the brief above already puts in the picture, drawn as that thing really is. Add nothing the brief above does not ask for.
 This image IS the front of the card: a flat, square, print-ready design filling the whole frame. No mock-up, no table, no hands, no envelope, no frame, no border, no second card.`;
 
 /** The photo step. A REDRAW from the director's brief with the photo
