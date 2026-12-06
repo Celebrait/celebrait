@@ -51,14 +51,25 @@ import { makeStep } from '@/lib/make-steps';
  *  above the box (Aidan 2026-12-02: "a rotating example please so it's
  *  clear"). It first lived only in the placeholder, which is pale, and
  *  on a phone is half hidden behind the cursor. */
+/*  LONGER SINCE 2026-12-06, and that is the whole point. The first set
+ *  was five to nine words with no age ("Nan and her Yorkshire terrier,
+ *  Alfie"), written when the old engine threw most of a brief away. The
+ *  rebuilt engine uses every detail it is given: the briefs behind the
+ *  14 Christmas wall cards were about twenty-five words with an age and
+ *  three specifics, and they are the best cards this has made. People
+ *  write the length they are shown, so a short example was quietly
+ *  teaching them to hand over less than the engine can use. Same seven
+ *  people and the same jokes, now carrying an age and one more true
+ *  detail each. Keep them under about 65 characters: they sit above the
+ *  box and a third line pushes it down the phone screen. */
 const IDEA_EXAMPLES = [
-  'My dad. Golf mad, moans about the weather.',
-  'Nan and her Yorkshire terrier, Alfie.',
-  'My husband. Cycling, lycra, coffee stops.',
-  'Best mate, West Brom till he dies. Can swear.',
-  'My sister. Runs marathons, tells everyone.',
-  'Grandad. The allotment and his marrows.',
-  'Mum. Gin and the dog, in that order.',
+  'My dad, 62. Golf mad, blames the weather, never the swing.',
+  'My nan, 82. Bingo Tuesdays, custard creams, Alfie the terrier.',
+  "My husband, 41. Lycra, 5am rides, home before we're up.",
+  'Best mate, 29. West Brom till he dies. Can swear.',
+  'My sister, 34. Runs marathons and makes sure we all know.',
+  'Grandad, 78. The allotment, the marrows, flat cap on indoors.',
+  'Mum, 60. Gin at five and the dog, in that order.',
 ];
 function QuickIdea({ xmas, idea, onType, onGo, onQuestions }: { xmas: boolean; idea: string; onType: (v: string) => void; onGo: () => void; onQuestions: () => void }) {
   const [ex, setEx] = useState(0);
