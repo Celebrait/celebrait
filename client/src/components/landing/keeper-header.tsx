@@ -127,10 +127,13 @@ export function KeeperHeader({ minimal: minimalProp = false }: { minimal?: boole
       Make a card
     </button>
   ) : (
-    /* Signed out on the photo page → the PUBLIC photo maker; anywhere
-       else → the card builder at /create (the rebuilt route, 2026-12-06;
-       /make is the old one, left in place and unlinked). */
-    <Link href={onPhotoLp || !maker ? '/photo/make' : `/create${xmasQuery}`}>
+    /* On the photo pages → the PUBLIC photo maker; anywhere else → the
+       card builder at /create (the rebuilt route, 2026-12-06; /make is the
+       old one, left in place and unlinked). Deliberately NOT gated on the
+       /admin/site maker switch: that switch still decides the gate at `/`
+       and the menu entry, but Aidan wants this button on /create while
+       the route is tested with no ads pointed at it. */
+    <Link href={onPhotoLp ? '/photo/make' : `/create${xmasQuery}`}>
       <button type="button" className={ctaCls}>Make a card</button>
     </Link>
   );
