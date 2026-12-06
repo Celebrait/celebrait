@@ -23,6 +23,7 @@ import { CelebrationBackdrop } from '@/pages/hero-scroll-poc';
 import { LeadTimeNotice } from '@/components/lead-time-notice';
 import { useSeo } from '@/lib/use-seo';
 import { makeStep, isOwnCheck } from '@/lib/make-steps';
+import { track } from '@/lib/pixel';
 import { friendlyError } from '@/lib/friendly-error';
 import { rackTokenKey } from '@/pages/buy';
 import { cardPrice, shippingPrice } from '@shared/pricing';
@@ -172,7 +173,19 @@ export default function ThreePage() {
       setScreen('pick');
       window.scrollTo({ top: 0, behavior: 'smooth' });
       const results = await Promise.all(s.cards.map((_, i) => renderOne(s, i)));
-      if (results.some(Boolean)) makeStep('drawn', { occasion: s.occasion || null, setId: s.setId });
+      if (results.some(Boolean)) {
+        makeStep('drawn', { occasion: s.occasion || null, setId: s.setId });
+        // Meta's standard "customised a product", the same event and shape
+        // the old maker fires (pages/make.tsx), so the two routes stay
+        // comparable in Events Manager. This page had NO pixel events at
+        // all until 2026-12-06: the Christmas ad was pointed here the same
+        // afternoon, so every ad visitor registered a ViewContent on
+        // arrival and then nothing until the pay button. Consented
+        // visitors only (lib/pixel). It is the warmest audience short of a
+        // sale and the only mid-funnel signal an ad can learn from while
+        // the pixel still has no purchase history.
+        track('CustomizeProduct', { content_name: 'three-card set', content_category: s.occasion || 'everyday' });
+      }
     } catch (e) {
       setWriting(false);
       setError(friendlyError(e, "That didn't work. Give it another go."));
