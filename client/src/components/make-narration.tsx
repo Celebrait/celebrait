@@ -43,6 +43,11 @@ function trim(raw: string, max = 56): string {
  *  walk-through, 2026-09-12 ("Right. A anniversary card for Sam."). */
 const article = (word: string) => (/^[aeiou]/i.test(word.trim()) ? 'an' : 'a');
 
+/** Occasions that are proper nouns, so they keep their capital mid-
+ *  sentence. Every Christmas ad visitor read "A christmas card for Dad"
+ *  on this screen until the mobile audit caught it (2026-11-27). */
+const PROPER_OCCASION = /christmas|easter|valentine|mother|father|diwali|eid|hanukkah|new year|hogmanay|halloween|bonfire|burns|st\.? (patrick|david|andrew|george)/i;
+
 export interface ConceptLine { front_text: string; palette?: string }
 
 export interface MakeNarrationInput {
@@ -75,7 +80,7 @@ export function writingBeats({ brief, age, occasionLabel, hideTone }: MakeNarrat
   // a proper noun: every Christmas ad visitor read "A christmas card for
   // Dad" on this screen (mobile audit 2026-11-27).
   const occBare = occasionLabel.replace(/^\d+(st|nd|rd|th)\s+/i, '');
-  const occ = /christmas|easter|valentine|mother|father|diwali|eid|hanukkah|new year|hogmanay|halloween|bonfire|burns|st\.? (patrick|david|andrew|george)/i.test(occBare)
+  const occ = PROPER_OCCASION.test(occBare)
     ? occBare.replace(/(^|\s)\w/g, (m) => m.toUpperCase())
     : occBare.toLowerCase();
   const isBirthday = /birthday/i.test(occasionLabel);
@@ -152,6 +157,92 @@ export function drawingBeats({ brief }: MakeNarrationInput, concepts: ConceptLin
   return beats;
 }
 
+// ── the free-text route (/create) ─────────────────────────────────────
+//
+// Same two acts, but nobody answered any questions: there is one line of
+// their own writing and, if they bothered, a name. So act one reads that
+// line back instead of reciting fields, and the rest of the thinking is
+// the same thinking. Added 2026-12-06 — the rebuilt /create had a bare
+// spinner and three empty tiles filling one at a time, and Aidan asked
+// for the old route's wait.
+
+export interface FreeBrief {
+  /** The one line they typed, verbatim. */
+  text: string;
+  /** What the card should call them. Often empty — it's optional. */
+  name: string;
+  /** The occasion slug off the URL ('christmas'), or ''. */
+  occasion: string;
+  /** The rude switch, which promises one of the three will be. */
+  rude: boolean;
+}
+
+/** The occasion slug as a word a sentence can hold. */
+function occasionWord(slug: string): string {
+  const s = slug.trim().toLowerCase().replace(/[-_]+/g, ' ');
+  if (!s) return '';
+  return PROPER_OCCASION.test(s) ? s.replace(/(^|\s)\w/g, (m) => m.toUpperCase()) : s;
+}
+
+/** Act one, free-text: read their own words back, then think aloud. */
+export function freeWritingBeats(b: FreeBrief): Beat[] {
+  const who = b.name.trim();
+  const occ = occasionWord(b.occasion);
+  const line = trim(b.text, 70);
+  const beats: Beat[] = [];
+
+  beats.push({
+    id: 'open',
+    parts: occ && who
+      ? [plain(`Right. ${article(occ) === 'an' ? 'An' : 'A'} `), em(occ), plain(' card for '), name(who), plain('.')]
+      : occ ? [plain(`Right. ${article(occ) === 'an' ? 'An' : 'A'} `), em(occ), plain(' card. Let’s do this properly.')]
+        : who ? [plain('Right. A card for '), name(who), plain('.')]
+          : [plain('Right. Reading what you wrote.')],
+  });
+
+  // Their own sentence, quoted. The whole point of the one-box route is
+  // that nobody asked them to fill in a form, so this is the only thing
+  // we have to prove we actually read it.
+  if (line) beats.push({ id: 'read', parts: [plain('You said '), quote(line), plain('.')] });
+  beats.push({ id: 'true', parts: [plain('Working out what’s true in there, not just what’s obvious.')] });
+  beats.push({
+    id: 'detail',
+    parts: who
+      ? [plain('Looking for the detail only someone who knows '), name(who), plain(' would spot.')]
+      : [plain('Looking for the detail only someone who knows them would spot.')],
+  });
+  beats.push({ id: 'three', parts: [plain('Three different angles, so they don’t sound like each other.')] });
+  if (b.rude) beats.push({ id: 'rude', parts: [plain('One of the three goes properly rude. No asterisks.')] });
+  beats.push({ id: 'cut', parts: [plain('Binning anything a card shop would have printed already.')] });
+  beats.push({
+    id: 'again',
+    parts: who ? [plain('Reading them back as '), name(who), plain(' would.')] : [plain('Reading them back as they would.')],
+  });
+  return beats;
+}
+
+/** Act two, free-text: the three fronts exist, so quote them. */
+export function freeDrawingBeats(b: FreeBrief, concepts: ConceptLine[]): Beat[] {
+  const who = b.name.trim();
+  const beats: Beat[] = [{ id: 'in', parts: [plain('The words are in. Now the pictures.')] }];
+  concepts.forEach((c, i) => {
+    if (c.front_text?.trim()) beats.push({ id: `draw${i}`, parts: [plain('Drawing '), quote(trim(c.front_text).replace(/[.!?…]+$/, '')), plain('.')] });
+  });
+  const pal = concepts.map((c) => c.palette?.trim()).find((p) => p && p.length <= 48);
+  if (pal) beats.push({ id: 'pal', parts: [plain('Colours: '), em(pal.toLowerCase()), plain('.')] });
+  beats.push({ id: 'letters', parts: [plain('Getting the lettering to sit right. It’s half the joke.')] });
+  beats.push({ id: 'front', parts: [plain('Three fronts you’d actually pick up, not three goes at the same one.')] });
+  // The photo step comes after the pick on this route — say so, so it
+  // isn't a surprise two screens later.
+  beats.push({
+    id: 'photo',
+    parts: who
+      ? [plain('Once you’ve picked, a photo puts '), name(who), plain(' right in it. Optional. Worth it.')]
+      : [plain('Once you’ve picked, a photo can put them right in it. Optional. Worth it.')],
+  });
+  return beats;
+}
+
 /** How many fronts are done, in words. */
 export function landedLine(landed: number, total = 3): string | null {
   if (landed <= 0) return null;
@@ -160,12 +251,16 @@ export function landedLine(landed: number, total = 3): string | null {
   return 'Two done. Last one’s on its way.';
 }
 
-/** Honest words for a wait that has outrun the usual. */
-export function slowLine(elapsedS: number): string | null {
-  // Promise on the wait screen is 30–45 s (2026-10-09, measured ~32 s for
-  // the words + the draws on prod) — so "longer than usual" starts at 55.
-  if (elapsedS < 55) return null;
-  if (elapsedS < 90) return 'Taking a touch longer than usual. Still drawing, nothing’s stuck.';
+/** Honest words for a wait that has outrun the usual.
+ *
+ *  `start` is where "longer than usual" begins, and it belongs to the
+ *  route, not to this function: the old maker promises 30–45 s on its
+ *  wait screen (2026-10-09, measured ~32 s on prod) so 55 is right
+ *  there, while /create promises a minute or two and would be calling
+ *  itself slow while still inside its own promise. */
+export function slowLine(elapsedS: number, start = 55): string | null {
+  if (elapsedS < start) return null;
+  if (elapsedS < start + 35) return 'Taking a touch longer than usual. Still drawing, nothing’s stuck.';
   return 'Slower than normal today. We’ll keep at it a little longer, then tell you straight if it isn’t happening.';
 }
 
@@ -199,6 +294,25 @@ interface MakeNarrationProps {
 export function MakeNarration({ input, concepts, landed, elapsedS }: MakeNarrationProps) {
   const act: 'writing' | 'drawing' = concepts ? 'drawing' : 'writing';
   const beats = useMemo(() => (concepts ? drawingBeats(input, concepts) : writingBeats(input)), [input, concepts]);
+  return <NarrationBeats act={act} beats={beats} landed={landed} elapsedS={elapsedS} />;
+}
+
+interface NarrationBeatsProps {
+  act: 'writing' | 'drawing';
+  /** The beats for THIS act. A new act resets to its first beat, so the
+   *  caller must hand over a different list when the act changes. */
+  beats: Beat[];
+  /** Fronts finished so far. Only read during the drawing act. */
+  landed: number;
+  /** Seconds since the wait began. */
+  elapsedS: number;
+  /** Where "longer than usual" starts, per route (see slowLine). */
+  slowFrom?: number;
+}
+
+/** The ticking words themselves, for a route that builds its own beats
+ *  (/create does: there is no Brief there, just a line of their prose). */
+export function NarrationBeats({ act, beats, landed, elapsedS, slowFrom }: NarrationBeatsProps) {
   const [i, setI] = useState(0);
   // New act → start from its first beat.
   useEffect(() => { setI(0); }, [act]);
@@ -206,9 +320,9 @@ export function MakeNarration({ input, concepts, landed, elapsedS }: MakeNarrati
     const t = window.setInterval(() => setI((n) => (n + 1 < beats.length ? n + 1 : beats.length - 1)), BEAT_MS);
     return () => window.clearInterval(t);
   }, [beats.length, act]);
-  const beat = beats[Math.min(i, beats.length - 1)];
-  const count = concepts ? landedLine(landed) : null;
-  const slow = slowLine(elapsedS);
+  const beat = beats[Math.min(i, beats.length - 1)] ?? { id: 'empty', parts: [] };
+  const count = act === 'drawing' ? landedLine(landed) : null;
+  const slow = slowLine(elapsedS, slowFrom);
 
   return (
     <div className="flex w-full flex-col items-center gap-3 text-center" aria-live="polite">

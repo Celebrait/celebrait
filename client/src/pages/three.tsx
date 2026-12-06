@@ -10,7 +10,7 @@
 // and links. Card images are data URLs until the save, so a bare <img>
 // is fine, but they carry crossOrigin anyway so the guard stays green.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { Loader2, Check, Camera } from 'lucide-react';
 import { CropDialog } from '@/components/studio/crop-dialog';
@@ -19,6 +19,7 @@ import { likenessNoteForSet, ANALYSIS_GATE_MS, type PhotoSetNote } from '@/lib/p
 import { readPhotoFile, cropToDataUrl } from '@/lib/read-photo-file';
 import type { CropBounds } from '@shared/models/photos';
 import { KeeperHeader } from '@/components/landing/keeper-header';
+import { NarrationBeats, freeWritingBeats, freeDrawingBeats } from '@/components/make-narration';
 import { CelebrationBackdrop } from '@/pages/hero-scroll-poc';
 import { LeadTimeNotice } from '@/components/lead-time-notice';
 import { useSeo } from '@/lib/use-seo';
@@ -38,7 +39,7 @@ interface Concept {
 }
 interface Set { setId: string; recipient: string; occasion: string; cards: Concept[] }
 interface Cell { url?: string; error?: string; busy: boolean }
-type Screen = 'brief' | 'pick' | 'photo' | 'inside' | 'done';
+type Screen = 'brief' | 'wait' | 'pick' | 'photo' | 'inside' | 'done';
 /** What the cameo check says about the drawn-in version (server/photos/analyze.ts). */
 interface CameoQa { verdict: 'good' | 'check' | 'bad'; issue: string }
 
@@ -65,15 +66,21 @@ async function post(path: string, body: unknown, ms = 95_000): Promise<any> {
   return r.json();
 }
 
-const WAIT_LINES = [
-  'Reading what you wrote',
-  'Finding the joke',
-  'Choosing three angles',
-  'Drawing the first one',
-  'Drawing the second one',
-  'Drawing the third one',
-  'Checking the lettering',
-];
+/** Three placeholders while the set is drawn — the same shimmering
+ *  square the old maker waits behind, one per card so the promise on
+ *  the button ("three cards") is visible before any of them lands. */
+function WaitTiles() {
+  return (
+    <div className="mt-8 grid w-full max-w-[420px] grid-cols-3 gap-3" aria-hidden="true">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="relative aspect-square overflow-hidden rounded-xl bg-gradient-to-br from-brand-muted via-brand-muted/70 to-brand-muted/90 shadow-[0_8px_30px_-8px_rgba(124,58,237,0.35)] ring-1 ring-brand/15">
+          {/* Staggered so the three read as three, not as one wide bar. */}
+          <div className="absolute inset-0 animate-shimmer-sweep bg-gradient-to-r from-transparent via-white/60 to-transparent" style={{ animationDelay: `${i * 0.45}s` }} />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
@@ -100,13 +107,16 @@ export default function ThreePage() {
       return { go: q.has('go'), brief: (q.get('brief') ?? '').slice(0, 800), name: (q.get('name') ?? '').slice(0, 40), rude: q.get('rude') === '1', occasion: q.get('occasion')?.trim() || '' };
     } catch { return { go: false, brief: '', name: '', rude: false, occasion: '' }; }
   });
-  const [screen, setScreen] = useState<Screen>('brief');
+  // A hand-off opens straight onto the wait, not onto the box: the
+  // auto-run effect below fires after the first paint, so starting on
+  // 'brief' flashed the empty box at every ad visitor for a frame.
+  const [screen, setScreen] = useState<Screen>(() => (arrived.go && arrived.brief.trim().length >= 3 ? 'wait' : 'brief'));
   const [brief, setBrief] = useState(arrived.brief);
   const [name, setName] = useState(arrived.name);
   const [rude, setRude] = useState(arrived.rude);
   const occasion = arrived.occasion;
   const [writing, setWriting] = useState(false);
-  const [waitLine, setWaitLine] = useState(0);
+  const [elapsedS, setElapsedS] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [set, setSet] = useState<Set | null>(null);
   const [cells, setCells] = useState<Cell[]>([]);
@@ -133,13 +143,25 @@ export default function ThreePage() {
 
   // A hand-off was already counted as landed (and started) by the doorway.
   useEffect(() => { if (!arrived.go) makeStep('landed', { occasion: occasion || null }); }, [occasion, arrived.go]);
-  // The wait copy ticks while anything is being written or drawn.
-  const drawing = writing || cells.some((c) => c.busy);
+
+  // THE WAIT, NARRATED (2026-12-06). Two acts, same as the old maker:
+  // 'writing' while the concepts call is out, 'drawing' once the three
+  // fronts exist and can be quoted by name. The beats are built from
+  // the one line they actually typed, because that is all this route
+  // ever asks for.
+  const act: 'writing' | 'drawing' = set ? 'drawing' : 'writing';
+  const landed = cells.filter((c) => c.url).length;
+  const freeBrief = useMemo(() => ({ text: brief, name: name.trim(), occasion, rude }), [brief, name, occasion, rude]);
+  const waitBeats = useMemo(() => (set ? freeDrawingBeats(freeBrief, set.cards) : freeWritingBeats(freeBrief)), [freeBrief, set]);
+  // Its own clock: past the promise the narration says so plainly,
+  // rather than leaving a spinner to imply everything is fine.
   useEffect(() => {
-    if (!drawing) { setWaitLine(0); return; }
-    const t = window.setInterval(() => setWaitLine((i) => Math.min(i + 1, WAIT_LINES.length - 1)), 6500);
+    if (screen !== 'wait') return;
+    const t0 = Date.now();
+    setElapsedS(0);
+    const t = window.setInterval(() => setElapsedS(Math.round((Date.now() - t0) / 1000)), 1000);
     return () => window.clearInterval(t);
-  }, [drawing]);
+  }, [screen]);
 
   const renderOne = async (s: Set, i: number) => {
     setCells((cs) => cs.map((c, j) => (j === i ? { busy: true } : c)));
@@ -163,7 +185,13 @@ export default function ThreePage() {
     setPicked(null);
     setInsideUrl(null);
     setSaved(null);
+    // Cleared so the wait starts in its first act with nothing of the
+    // last set still on screen ("Three more, same brief" comes here too).
+    setSet(null);
+    setCells([]);
     clearPhoto();
+    setScreen('wait');
+    window.scrollTo({ top: 0 });
     // A hand-off from the doorway already counted this step there.
     if (!opts?.auto) makeStep('questions', { occasion: occasion || null });
     try {
@@ -171,8 +199,12 @@ export default function ThreePage() {
       setSet(s);
       setCells(s.cards.map(() => ({ busy: true })));
       setWriting(false);
-      setScreen('pick');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      // NOTHING IS REVEALED UNTIL ALL THREE ARE IN (Aidan 2026-12-06:
+      // "can we use the OG 3 card route... same generation effects").
+      // This used to flip to the pick screen the moment the words
+      // landed and then fill three empty squares one at a time, which
+      // reads as three failures slowly becoming cards. The narration
+      // carries the progress instead, and the set arrives whole.
       const results = await Promise.all(s.cards.map((_, i) => renderOne(s, i)));
       if (results.some(Boolean)) {
         makeStep('drawn', { occasion: s.occasion || null, setId: s.setId });
@@ -187,8 +219,14 @@ export default function ThreePage() {
         // the pixel still has no purchase history.
         track('CustomizeProduct', { content_name: 'three-card set', content_category: s.occasion || 'everyday' });
       }
+      setScreen('pick');
+      window.scrollTo({ top: 0 });
     } catch (e) {
+      // Only the concepts call lands here (a render keeps its error in
+      // its own tile). Back to the box, filled in, with the reason —
+      // never leave them on a wait that has nothing left to wait for.
       setWriting(false);
+      setScreen('brief');
       setError(friendlyError(e, "That didn't work. Give it another go."));
     }
   };
@@ -202,7 +240,7 @@ export default function ThreePage() {
     // alone: taking go=1 off it would route a Christmas arrival straight
     // back to the doorway, see App.tsx.)
     const key = `three:auto:${arrived.occasion}:${arrived.brief}`;
-    try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch { /* private mode: just run */ }
+    try { if (sessionStorage.getItem(key)) { setScreen('brief'); return; } sessionStorage.setItem(key, '1'); } catch { /* private mode: just run */ }
     void makeThree({ auto: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -298,25 +336,35 @@ export default function ThreePage() {
     ? ` That's the Christmas price, back to ${formatMoney(CARD_PRICES_GBP.maker)} after ${CHRISTMAS_LAST_ORDER_LABEL}.`
     : '';
 
-  // ── Screen 1: the brief ──────────────────────────────────────────
-  // A hand-off from the doorway: they have just typed it there, so the box
-  // is not shown again; the wait reads straight on from the doorway's
-  // button until the three are written.
-  if (screen === 'brief' && arrived.go && writing) {
+  // ── Screen 1b: the wait ──────────────────────────────────────────
+  // One screen for the whole generation, hand-off or not: the three are
+  // written, then drawn, then revealed together. The words underneath
+  // are the old maker's narration (components/make-narration.tsx) on
+  // beats built from their own line.
+  if (screen === 'wait') {
     const whose = name.trim() ? `${name.trim()}'s` : 'their';
     return (
       <Shell>
-        <div className="mx-auto max-w-2xl pt-6 text-center" role="status">
-          <Loader2 className="mx-auto h-8 w-8 animate-spin text-brand" />
-          <h1 className="mt-5 font-display text-[30px] font-bold leading-[1.05] tracking-[-0.02em] text-keeper-ink sm:text-[40px] [text-wrap:balance]">
-            Writing {whose} cards
+        <div className="mx-auto flex max-w-2xl flex-col items-center pt-2 text-center">
+          <h1 className="font-display text-[28px] font-bold leading-[1.05] tracking-[-0.02em] text-keeper-ink sm:text-[36px] [text-wrap:balance]">
+            {act === 'writing' ? `Writing ${whose} cards` : `Drawing ${whose} cards`}
           </h1>
-          <p className="mt-3 text-[16px] text-keeper-body">{WAIT_LINES[Math.min(waitLine, 2)]}…</p>
+          <p className="mt-3 max-w-[440px] text-[13px] leading-relaxed text-keeper-meta">
+            Usually a minute or two. We write three cards first, then draw all three, then show you the set together.
+          </p>
+          <WaitTiles />
+          <div className="mt-8 w-full">
+            {/* 100 s, not the maker's 55: this route promises a minute
+                or two, so it mustn't call itself slow inside its own
+                promise. */}
+            <NarrationBeats act={act} beats={waitBeats} landed={landed} elapsedS={elapsedS} slowFrom={100} />
+          </div>
         </div>
       </Shell>
     );
   }
 
+  // ── Screen 1: the brief ──────────────────────────────────────────
   if (screen === 'brief') {
     return (
       <Shell>
@@ -379,7 +427,7 @@ export default function ThreePage() {
             className="mt-6 inline-flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-cta px-6 text-[16px] font-semibold text-cta-foreground transition-colors hover:bg-cta-hover disabled:opacity-50"
             data-testid="three-make"
           >
-            {writing ? <><Loader2 className="h-5 w-5 animate-spin" /> {WAIT_LINES[Math.min(waitLine, 2)]}…</> : 'Make my three cards'}
+            {writing ? <><Loader2 className="h-5 w-5 animate-spin" /> Reading what you wrote…</> : 'Make my three cards'}
           </button>
           <p className="mt-3 text-center text-[12px] text-keeper-meta">Free to make. About two minutes. You only pay if you send one.</p>
         </div>
@@ -394,9 +442,11 @@ export default function ThreePage() {
       <Shell>
         <div className="text-center">
           <h1 className="font-display text-[28px] font-bold leading-tight tracking-[-0.02em] text-keeper-ink sm:text-[36px]">
-            {anyBusy ? `Drawing ${set.recipient ? `${set.recipient}'s` : 'the'} cards` : 'Pick one'}
+            {anyBusy ? 'Drawing that one again' : 'Pick one'}
           </h1>
-          <p className="mt-2 text-[15px] text-keeper-body">{anyBusy ? `${WAIT_LINES[Math.max(3, waitLine)]}…` : 'Tap the one you like. You can change the inside next.'}</p>
+          {/* By the time this screen shows, all three are in: the only
+              way back to a busy tile is the per-tile "Try it again". */}
+          <p className="mt-2 text-[15px] text-keeper-body">{anyBusy ? 'One moment.' : 'Tap the one you like. You can change the inside next.'}</p>
         </div>
         <div className="mt-8 grid gap-6 sm:grid-cols-3 sm:gap-5">
           {set.cards.map((c, i) => {
