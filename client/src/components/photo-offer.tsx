@@ -8,7 +8,7 @@
 // nothing once the Christmas price has ended.
 
 import { useState } from 'react';
-import { christmasPhotoOffer, shippingPrice, DRAW_TIME, MAKE_TIME } from '@shared/pricing';
+import { christmasPhotoOffer, christmasCardOffer, shippingPrice, DRAW_TIME, MAKE_TIME, type CardSource } from '@shared/pricing';
 import { CHRISTMAS_LAST_ORDER_LABEL, christmasOrderLine } from '@shared/christmas';
 import { formatMoney } from '@shared/market';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -35,9 +35,13 @@ export function PhotoOffer({ className = '' }: { className?: string }) {
 
 /** One line, for under the order-by note once the arrival pop-up has said
  *  the rest (Aidan 2026-12-03: the full box pushed the upload below the
- *  fold). Still carries its end date beside the struck price. */
-export function PhotoOfferSlim({ className = '' }: { className?: string }) {
-  const offer = christmasPhotoOffer();
+ *  fold). Still carries its end date beside the struck price.
+ *
+ *  Named for the photo route it was built for, but door-agnostic since
+ *  2026-12-06: the Christmas three-card page passes source="maker" and
+ *  gets the same struck line against its own £6.99. */
+export function PhotoOfferSlim({ className = '', source = 'photo' }: { className?: string; source?: CardSource }) {
+  const offer = christmasCardOffer(source);
   if (!offer) return null;
   return (
     <p className={`text-[13px] leading-snug text-keeper-body ${className}`} data-testid="photo-offer-slim">

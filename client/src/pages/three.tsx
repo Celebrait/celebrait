@@ -26,7 +26,8 @@ import { makeStep, isOwnCheck } from '@/lib/make-steps';
 import { track } from '@/lib/pixel';
 import { friendlyError } from '@/lib/friendly-error';
 import { rackTokenKey } from '@/pages/buy';
-import { cardPrice, shippingPrice } from '@shared/pricing';
+import { cardPrice, shippingPrice, christmasCardOffer, CARD_PRICES_GBP } from '@shared/pricing';
+import { CHRISTMAS_LAST_ORDER_LABEL } from '@shared/christmas';
 import { formatMoney } from '@shared/market';
 
 /** The model's own one-word label for the card's angle ("Rude" when the switch is on). */
@@ -287,6 +288,15 @@ export default function ThreePage() {
   };
 
   const price = `${formatMoney(cardPrice('maker'))} + ${formatMoney(shippingPrice())} postage`;
+  // The Christmas price says its own end date wherever it appears. This
+  // page states it as a sentence rather than a struck "was": a
+  // strikethrough is only an honest comparison while the date it returns
+  // on travels with it (DMCC 2024 / CMA), and the maker screens quote the
+  // price inside running copy where a struck number would read as noise.
+  // Same wording as the photo maker, so the two routes sound alike.
+  const xmasPriceNote = christmasCardOffer('maker')
+    ? ` That's the Christmas price, back to ${formatMoney(CARD_PRICES_GBP.maker)} after ${CHRISTMAS_LAST_ORDER_LABEL}.`
+    : '';
 
   // ── Screen 1: the brief ──────────────────────────────────────────
   // A hand-off from the doorway: they have just typed it there, so the box
@@ -316,7 +326,7 @@ export default function ThreePage() {
             Tell us about them.<br />We'll make three cards.
           </h1>
           <p className="mt-3 text-[16px] leading-snug text-keeper-body">
-            Three different cards, each made for them. Pick your favourite, add your words, we print it and post it. {price}.
+            Three different cards, each made for them. Pick your favourite, add your words, we print it and post it. {price}.{xmasPriceNote}
           </p>
 
           <label htmlFor="three-brief" className="mt-8 block text-[14px] font-semibold text-keeper-ink">Who is it for, and what are they like?</label>
@@ -591,7 +601,7 @@ export default function ThreePage() {
           <h1 className="font-display text-[28px] font-bold leading-tight tracking-[-0.02em] text-keeper-ink sm:text-[36px]">
             {set.recipient ? `${set.recipient}'s card is ready` : 'Your card is ready'}
           </h1>
-          <p className="mt-2 text-[15px] text-keeper-body">Printed on thick card and posted anywhere in the UK. {price}.</p>
+          <p className="mt-2 text-[15px] text-keeper-body">Printed on thick card and posted anywhere in the UK. {price}.{xmasPriceNote}</p>
         </div>
         <div className="mx-auto mt-8 grid max-w-2xl gap-6 sm:grid-cols-2">
           {[{ src: frontUrl(), label: 'Front' }, { src: insideUrl, label: 'Inside' }].map(({ src, label }) => (

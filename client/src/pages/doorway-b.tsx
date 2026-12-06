@@ -33,6 +33,7 @@ import { useRackEnabled } from '@/hooks/use-rack';
 import { cardPrice, shippingPrice } from '@shared/pricing';
 import { formatMoney } from '@shared/market';
 import { LeadTimeNotice } from '@/components/lead-time-notice';
+import { PhotoOfferSlim } from '@/components/photo-offer';
 import { HandoverSection } from '@/components/landing/handover-section';
 import { HowItWorksSection } from '@/components/landing/how-it-works-section';
 import { OccasionCaptureSection } from '@/pages/landing-keeper';
@@ -243,6 +244,12 @@ export default function DoorwayBPage() {
         <section className={`pb-16 md:pb-24 ${HERO_TOP}`}>
           <div className="mx-auto max-w-6xl px-6">
             {xmasArrival && <LeadTimeNotice occasion="christmas" link={false} className="mb-5 max-w-xl" />}
+            {/* The Christmas price, directly under the order-by note, the
+                same place and the same line the photo route shows it in.
+                Renders nothing once the cut-off passes, and it carries
+                "back to £6.99 after ..." itself: the struck price is only
+                honest while its end date travels with it. */}
+            {xmasArrival && <PhotoOfferSlim source="maker" className="-mt-3 mb-5 max-w-xl" />}
             {/* Christmas (Aidan 2026-11-27): the eyebrow is a lead-in to the
                 headline, read as one sentence, so it's sentence case, not the
                 house uppercase label. */}

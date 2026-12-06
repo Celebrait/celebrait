@@ -555,17 +555,27 @@ export function cardPrices(m: MarketId = marketId()): Readonly<Record<CardSource
 export function cardPrice(source: string | null | undefined, m: MarketId = marketId()): number {
   const table = pricesFor(m).card;
   const key = ((source ?? 'photo') in table ? (source ?? 'photo') : 'photo') as CardSource;
-  // The Christmas price moves the photo price everywhere at once: every
-  // screen, both checkouts and the server's Stripe charge come through here.
-  if (m === 'GB' && key === 'photo' && christmasPhase() === 'open') return CHRISTMAS_PHOTO_PRICE;
+  // The Christmas price moves every priced door at once: every screen,
+  // both checkouts and the server's Stripe charge come through here.
+  // CHRISTMAS_PRICED_DOORS is declared below; this only runs on a call.
+  if (m === 'GB' && CHRISTMAS_PRICED_DOORS.includes(key) && christmasPhase() === 'open') return CHRISTMAS_CARD_PRICE;
   return table[key];
 }
 
-/** CHRISTMAS PRICE ON PHOTO CARDS (Aidan 2026-12-03). £4.99 while
- *  Christmas orders are open (christmasPhase() === 'open', i.e. up to and
- *  including Monday 14 December, the same clock as the "Order by" line),
- *  then back to the £6.99 list price on its own. GB photo cards only;
- *  three-card stays £6.99, postage unchanged.
+/** THE CHRISTMAS PRICE (Aidan 2026-12-03 photo, 2026-12-06 three-card).
+ *  £4.99 while Christmas orders are open (christmasPhase() === 'open',
+ *  i.e. up to and including Monday 14 December, the same clock as the
+ *  "Order by" line), then back to the £6.99 list price on its own. GB
+ *  only, postage unchanged.
+ *
+ *  2026-12-06: extended from the photo door to the three-card door
+ *  ("4.99 like the photo route please") when the Christmas ad spend moved
+ *  off /photo and onto /create. The DMCC reasoning below applies to the
+ *  maker door more cleanly than it ever did to photo: the maker price has
+ *  been £6.99 throughout, never discounted, so £6.99 is an unarguably
+ *  genuine reference price that it genuinely returns to on 15 December.
+ *  `rack` is deliberately NOT in the list: it is parked and already
+ *  £4.99, so it would strike a price through against nothing.
  *
  *  WHY IT ENDS, AND WHY THE STRIKETHROUGH SAYS WHEN: Aidan wanted £6.99
  *  crossed out. A struck-out "was" price must be genuine under the DMCC
@@ -578,12 +588,24 @@ export function cardPrice(source: string | null | undefined, m: MarketId = marke
  *  ..." line always travels with the strikethrough, and if Aidan decides
  *  to keep £4.99 after Christmas, the strikethrough has to go with it.
  *  Offered the choice on 2026-12-03 he picked this framing. */
-export const CHRISTMAS_PHOTO_PRICE = 499;
+export const CHRISTMAS_CARD_PRICE = 499;
+
+/** The doors the Christmas price applies to. Everything else keeps its
+ *  list price. */
+const CHRISTMAS_PRICED_DOORS: readonly CardSource[] = ['photo', 'maker'];
+
+/** The Christmas offer on a given door right now, or null when that door
+ *  is not in the offer, the market is not GB, or the cut-off has passed.
+ *  `was` is the list price the strikethrough shows, and callers must put
+ *  "back to <was> after <CHRISTMAS_LAST_ORDER_LABEL>" beside it. */
+export function christmasCardOffer(source: CardSource = 'photo', m: MarketId = marketId()): { now: number; was: number } | null {
+  if (m !== 'GB' || !CHRISTMAS_PRICED_DOORS.includes(source) || christmasPhase() !== 'open') return null;
+  return { now: CHRISTMAS_CARD_PRICE, was: CARD_PRICES_GBP[source] };
+}
 
 /** The Christmas offer on photo cards right now, or null. */
 export function christmasPhotoOffer(m: MarketId = marketId()): { now: number; was: number } | null {
-  if (m !== 'GB' || christmasPhase() !== 'open') return null;
-  return { now: CHRISTMAS_PHOTO_PRICE, was: CARD_PRICES_GBP.photo };
+  return christmasCardOffer('photo', m);
 }
 
 
