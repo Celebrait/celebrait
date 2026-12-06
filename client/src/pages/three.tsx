@@ -2,8 +2,9 @@
 // (Aidan 2026-12-05: "build your own version... use absolutely nothing of
 // what I did"). One box: tell us about them. One switch: rude. One button.
 // Four cards come back, funny (or rude, with the switch on), silly, cute
-// and quirky, each in its own look. Pick one, settle the inside, send it.
-// Engine: server/routes/three.ts.
+// and quirky, each in its own look. Pick one, add their photo if you like
+// (we redraw the picked front with them in it, 2026-12-06), settle the
+// inside, send it. Engine: server/routes/three.ts.
 //
 // Green only where it draws or pays (the house rule); violet for picks
 // and links. Card images are data URLs until the save, so a bare <img>
@@ -11,7 +12,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
-import { Loader2, Check } from 'lucide-react';
+import { Loader2, Check, Camera } from 'lucide-react';
+import { CropDialog } from '@/components/studio/crop-dialog';
+import { PhotoConsentLine, PhotoTips, readPhotoConsent, rememberPhotoConsent } from '@/components/photo-consent-tips';
+import { likenessNoteForSet, ANALYSIS_GATE_MS, type PhotoSetNote } from '@/lib/photo-likeness';
+import { readPhotoFile, cropToDataUrl } from '@/lib/read-photo-file';
+import type { CropBounds } from '@shared/models/photos';
 import { KeeperHeader } from '@/components/landing/keeper-header';
 import { CelebrationBackdrop } from '@/pages/hero-scroll-poc';
 import { LeadTimeNotice } from '@/components/lead-time-notice';
@@ -30,7 +36,9 @@ interface Concept {
 }
 interface Set { setId: string; recipient: string; occasion: string; cards: Concept[] }
 interface Cell { url?: string; error?: string; busy: boolean }
-type Screen = 'brief' | 'pick' | 'inside' | 'done';
+type Screen = 'brief' | 'pick' | 'photo' | 'inside' | 'done';
+/** What the cameo check says about the drawn-in version (server/photos/analyze.ts). */
+interface CameoQa { verdict: 'good' | 'check' | 'bad'; issue: string }
 
 /** Every call stays under Cloudflare's 100 s cut on the way to Render. */
 async function post(path: string, body: unknown, ms = 95_000): Promise<any> {
@@ -97,6 +105,19 @@ export default function ThreePage() {
   const [finishing, setFinishing] = useState(false);
   const [insideUrl, setInsideUrl] = useState<string | null>(null);
   const [saved, setSaved] = useState<{ cardId: number; cardToken: string } | null>(null);
+  // The photo step. `photoSrc` is the chosen file awaiting its crop,
+  // `photo` the crop we draw from, `cameoUrl` the picked front redrawn
+  // with them in it, `useCameo` which of the two fronts goes on the card.
+  const [photoConsent, setPhotoConsent] = useState<boolean>(readPhotoConsent);
+  const [photoSrc, setPhotoSrc] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [photoNote, setPhotoNote] = useState<PhotoSetNote | null>(null);
+  const [photoOverride, setPhotoOverride] = useState(false);
+  const [cameoBusy, setCameoBusy] = useState(false);
+  const [cameoUrl, setCameoUrl] = useState<string | null>(null);
+  const [cameoQa, setCameoQa] = useState<CameoQa | null>(null);
+  const [useCameo, setUseCameo] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const started = useRef(false);
 
   useEffect(() => { makeStep('landed', { occasion: occasion || null }); }, [occasion]);
@@ -127,6 +148,7 @@ export default function ThreePage() {
     setPicked(null);
     setInsideUrl(null);
     setSaved(null);
+    clearPhoto();
     makeStep('questions', { occasion: occasion || null });
     try {
       const s: Set = await post('concepts', { brief: brief.trim(), name: name.trim() || undefined, rude, occasion: occasion || undefined });
@@ -143,20 +165,67 @@ export default function ThreePage() {
     }
   };
 
+  const clearPhoto = () => {
+    setPhotoSrc(null); setPhoto(null); setPhotoNote(null); setPhotoOverride(false);
+    setCameoUrl(null); setCameoQa(null); setUseCameo(false); setCameoBusy(false);
+  };
+
   const pick = (i: number) => {
     if (!set || !cells[i]?.url) return;
+    if (picked !== i) clearPhoto();
     setPicked(i);
     setInsideText(set.cards[i].inside_text);
     setInsideBlank(false);
     makeStep('picked', { occasion: set.occasion || null, setId: set.setId, detail: set.cards[i].tone });
-    setScreen('inside');
+    setScreen('photo');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  /** The front that goes on the card: theirs-in if they chose it. */
+  const frontUrl = () => (picked === null ? undefined : (useCameo && cameoUrl) || cells[picked]?.url);
+
+  /** A cropped photo in: the photo route's traffic light on it (held
+   *  only for a heavily blurred face; anything else is advice). Fails
+   *  OPEN: a check that is down must never strand a customer. */
+  const takePhoto = async (cropped: string) => {
+    setPhoto(cropped); setPhotoNote(null); setPhotoOverride(false); setCameoUrl(null); setCameoQa(null); setUseCameo(false);
+    try {
+      const r = await fetch('/api/photos/assess', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageBase64: cropped }), signal: AbortSignal.timeout(ANALYSIS_GATE_MS),
+      });
+      const j = r.ok ? await r.json() : null;
+      if (j?.likeness) setPhotoNote(likenessNoteForSet([{ likeness: j.likeness }], 'one_person'));
+    } catch { /* no verdict, no warning */ }
+  };
+
+  const drawThemIn = async () => {
+    if (!set || picked === null || !photo || cameoBusy) return;
+    const c = set.cards[picked];
+    setCameoBusy(true); setError(null); setCameoQa(null);
+    try {
+      const r = await post('render-photo', { setId: set.setId, slot: picked + 1, image_prompt: c.image_prompt, front_text: c.front_text, photo, who: set.recipient || undefined });
+      setCameoUrl(r.imageUrl);
+      setUseCameo(true);
+      // The likeness check runs behind the reveal; its verdict catches up.
+      void (async () => {
+        try {
+          const q = await fetch('/api/make/cameo-check', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(isOwnCheck() ? { 'X-Own-Check': '1' } : {}) }, body: JSON.stringify({ cardImage: r.imageUrl, cameoPhoto: photo }), signal: AbortSignal.timeout(25_000) });
+          const j = q.ok ? await q.json() : null;
+          setCameoQa(j?.result ?? null);
+        } catch { setCameoQa(null); }
+      })();
+    } catch (e) {
+      setError(friendlyError(e, "That didn't work. Try another photo, or carry on without."));
+    } finally {
+      setCameoBusy(false);
+    }
   };
 
   const finish = async () => {
     if (!set || picked === null || finishing) return;
     const c = set.cards[picked];
-    const front = cells[picked]?.url;
+    const front = frontUrl();
     if (!front) return;
     setFinishing(true);
     setError(null);
@@ -164,7 +233,7 @@ export default function ThreePage() {
       const text = insideBlank ? '' : insideText.trim();
       const ir = await post('render-inside', { setId: set.setId, inside_prompt: c.inside_prompt, world: c.world, palette: c.palette, inside_text: text });
       setInsideUrl(ir.imageUrl);
-      const s = await post('cards', { setId: set.setId, frontImageUrl: front, insideImageUrl: ir.imageUrl, brief: brief.trim(), rude, recipient: set.recipient, occasion: set.occasion, card: c, insideText: text }, 40_000);
+      const s = await post('cards', { setId: set.setId, frontImageUrl: front, insideImageUrl: ir.imageUrl, brief: brief.trim(), rude, recipient: set.recipient, occasion: set.occasion, card: c, insideText: text, withPhoto: useCameo && !!cameoUrl }, 40_000);
       try { sessionStorage.setItem(rackTokenKey(s.cardId), s.cardToken); } catch { /* private mode */ }
       setSaved({ cardId: s.cardId, cardToken: s.cardToken });
       setScreen('done');
@@ -316,6 +385,100 @@ export default function ThreePage() {
     );
   }
 
+  // ── Screen 2b: their photo (optional) ────────────────────────────
+  if (screen === 'photo' && set && picked !== null) {
+    const c = set.cards[picked];
+    const who = set.recipient || 'them';
+    const held = photoNote?.tone === 'block' && !photoOverride;
+    const goOn = () => { setScreen('inside'); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    return (
+      <Shell>
+        <div className="mx-auto grid max-w-3xl gap-8 sm:grid-cols-[260px_1fr] sm:items-start">
+          <div className="mx-auto w-full max-w-[260px]">
+            <div className="overflow-hidden rounded-2xl border border-keeper-hair bg-white shadow-[0_24px_50px_-28px_rgba(33,29,25,0.4)]">
+              <img src={cells[picked]?.url} alt={c.front_text} crossOrigin="anonymous" className="aspect-square w-full object-cover" />
+            </div>
+            {photo && (
+              <div className="mt-3 flex items-center gap-3">
+                <img src={photo} alt="" crossOrigin="anonymous" className="h-14 w-14 rounded-xl border border-keeper-hair object-cover" />
+                <button type="button" onClick={() => fileRef.current?.click()} disabled={cameoBusy} className="text-[13px] text-keeper-meta underline underline-offset-4 hover:text-keeper-ink">Choose a different photo</button>
+              </div>
+            )}
+          </div>
+          <div>
+            {cameoUrl ? (
+              <>
+                <h1 className="font-display text-[28px] font-bold leading-tight tracking-[-0.02em] text-keeper-ink sm:text-[32px]">Which one?</h1>
+                <p className="mt-2 text-[15px] text-keeper-body">Tap the front you want on the card.</p>
+                <div className="mt-5 grid grid-cols-2 gap-4">
+                  {[{ url: cells[picked]?.url, on: !useCameo, label: 'Without the photo', pick: () => setUseCameo(false) }, { url: cameoUrl, on: useCameo, label: `With ${who}`, pick: () => setUseCameo(true) }].map((o) => (
+                    <button key={o.label} type="button" onClick={o.pick} className={`overflow-hidden rounded-2xl border-2 bg-white text-left transition-colors ${o.on ? 'border-brand' : 'border-keeper-hair hover:border-brand/50'}`} data-testid={o.on ? 'three-front-on' : 'three-front-off'}>
+                      {o.url && <img src={o.url} alt={o.label} crossOrigin="anonymous" className="aspect-square w-full object-cover" />}
+                      <span className={`flex items-center gap-1.5 px-3 py-2 text-[13px] font-semibold ${o.on ? 'text-brand-dark' : 'text-keeper-body'}`}>{o.on && <Check className="h-4 w-4" strokeWidth={3} />}{o.label}</span>
+                    </button>
+                  ))}
+                </div>
+                {cameoQa && cameoQa.verdict !== 'good' && (
+                  <div className="mt-4 rounded-2xl border border-amber-400 bg-amber-50 px-4 py-3" data-testid="three-cameo-note">
+                    <p className="text-[14px] font-bold text-keeper-ink">{cameoQa.verdict === 'bad' ? "We're not sure that's quite them." : 'Worth a close look.'}</p>
+                    <p className="mt-1 text-[12.5px] leading-snug text-keeper-body">{cameoQa.issue || 'Have a look before you send it.'} You can try another photo, or go without.</p>
+                  </div>
+                )}
+                {error && <p className="mt-4 text-[14px] text-accent-red-dark" role="alert">{error}</p>}
+                <div className="mt-6 flex flex-wrap items-center gap-4">
+                  <button type="button" onClick={goOn} className="inline-flex h-12 items-center justify-center rounded-full bg-brand-dark px-7 text-[15px] font-semibold text-white transition-colors hover:bg-brand-dark/90" data-testid="three-photo-next">
+                    Next, the inside
+                  </button>
+                  <button type="button" onClick={drawThemIn} disabled={cameoBusy || !photo} className="text-[14px] text-keeper-meta underline underline-offset-4 hover:text-keeper-ink disabled:opacity-50">
+                    {cameoBusy ? 'Drawing again…' : 'Draw it again'}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <h1 className="font-display text-[28px] font-bold leading-tight tracking-[-0.02em] text-keeper-ink sm:text-[32px]">Put {who} in it?</h1>
+                <p className="mt-2 text-[15px] text-keeper-body">Add a photo and we draw {who} into this card, in its own style. The words stay the same. You'll see both and choose. Optional.</p>
+                <PhotoTips mode="cameo" className="mt-4" />
+                {!photoConsent && <PhotoConsentLine className="mt-3" onConsent={() => { setPhotoConsent(true); rememberPhotoConsent(); }} />}
+                {photoNote && photoNote.tone !== 'good' && (
+                  <div className={`mt-4 rounded-2xl border-2 px-4 py-4 ${photoNote.tone === 'block' ? 'border-red-400 bg-red-50' : 'border-amber-400 bg-amber-50'}`} data-testid="three-photo-note">
+                    <p className="text-[14px] font-bold text-keeper-ink">{photoNote.headline}</p>
+                    <p className="mt-1 text-[12.5px] leading-snug text-keeper-body">{photoNote.detail}</p>
+                    {held && (
+                      <button type="button" onClick={() => setPhotoOverride(true)} className="mt-2 text-[13px] font-semibold text-keeper-ink underline underline-offset-4">Use it anyway</button>
+                    )}
+                  </div>
+                )}
+                {error && <p className="mt-4 text-[14px] text-accent-red-dark" role="alert">{error}</p>}
+                <div className="mt-6 flex flex-wrap items-center gap-3">
+                  {photo ? (
+                    <button type="button" onClick={drawThemIn} disabled={cameoBusy || held} className="inline-flex h-[54px] items-center justify-center gap-2 rounded-full bg-cta px-7 text-[16px] font-semibold text-cta-foreground transition-colors hover:bg-cta-hover disabled:opacity-50" data-testid="three-draw-in">
+                      {cameoBusy ? <><Loader2 className="h-5 w-5 animate-spin" /> Drawing {who} in…</> : `Draw ${who} in`}
+                    </button>
+                  ) : (
+                    <button type="button" onClick={() => fileRef.current?.click()} disabled={!photoConsent} className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-brand-dark px-6 text-[15px] font-semibold text-white transition-colors hover:bg-brand-dark/90 disabled:opacity-40" data-testid="three-add-photo">
+                      <Camera className="h-4 w-4" strokeWidth={2} /> Add a photo
+                    </button>
+                  )}
+                  <button type="button" onClick={goOn} disabled={cameoBusy} className="text-[14px] text-keeper-meta underline underline-offset-4 hover:text-keeper-ink disabled:opacity-50" data-testid="three-photo-skip">
+                    Skip, keep it as it is
+                  </button>
+                </div>
+                <p className="mt-3 text-[12px] text-keeper-meta">About a minute. Your photo is only used to draw this card.</p>
+              </>
+            )}
+            <input ref={fileRef} type="file" accept="image/*" className="hidden" disabled={!photoConsent} onChange={(e) => { const f = e.target.files?.[0]; if (f) void readPhotoFile(f).then(setPhotoSrc); e.target.value = ''; }} />
+            <button type="button" onClick={() => { setScreen('pick'); window.scrollTo({ top: 0 }); }} disabled={cameoBusy} className="mt-5 block text-[14px] text-keeper-meta underline underline-offset-4 hover:text-keeper-ink">
+              Back to the four
+            </button>
+          </div>
+        </div>
+        <CropDialog src={photoSrc} autoFace={false} onCancel={() => setPhotoSrc(null)}
+          onConfirm={(bounds: CropBounds) => { const src = photoSrc; setPhotoSrc(null); if (!src) return; void cropToDataUrl(src, bounds).then(takePhoto).catch(() => setError("That photo wouldn't open. Try another one.")); }} />
+      </Shell>
+    );
+  }
+
   // ── Screen 3: the inside ─────────────────────────────────────────
   if (screen === 'inside' && set && picked !== null) {
     const c = set.cards[picked];
@@ -323,7 +486,7 @@ export default function ThreePage() {
       <Shell>
         <div className="mx-auto grid max-w-3xl gap-8 sm:grid-cols-[260px_1fr] sm:items-start">
           <div className="mx-auto w-full max-w-[260px] overflow-hidden rounded-2xl border border-keeper-hair bg-white shadow-[0_24px_50px_-28px_rgba(33,29,25,0.4)]">
-            <img src={cells[picked]?.url} alt={c.front_text} crossOrigin="anonymous" className="aspect-square w-full object-cover" />
+            <img src={frontUrl()} alt={c.front_text} crossOrigin="anonymous" className="aspect-square w-full object-cover" />
           </div>
           <div>
             <h1 className="font-display text-[28px] font-bold leading-tight tracking-[-0.02em] text-keeper-ink sm:text-[32px]">Now the inside</h1>
@@ -351,8 +514,8 @@ export default function ThreePage() {
             >
               {finishing ? <><Loader2 className="h-5 w-5 animate-spin" /> Drawing the inside…</> : 'Finish the card'}
             </button>
-            <button type="button" onClick={() => { setScreen('pick'); window.scrollTo({ top: 0 }); }} disabled={finishing} className="mt-4 block text-[14px] text-keeper-meta underline underline-offset-4 hover:text-keeper-ink sm:ml-4 sm:mt-0 sm:inline">
-              Back to the four
+            <button type="button" onClick={() => { setScreen('photo'); window.scrollTo({ top: 0 }); }} disabled={finishing} className="mt-4 block text-[14px] text-keeper-meta underline underline-offset-4 hover:text-keeper-ink sm:ml-4 sm:mt-0 sm:inline">
+              Back
             </button>
           </div>
         </div>
@@ -372,7 +535,7 @@ export default function ThreePage() {
           <p className="mt-2 text-[15px] text-keeper-body">Printed on thick card and posted anywhere in the UK. {price}.</p>
         </div>
         <div className="mx-auto mt-8 grid max-w-2xl gap-6 sm:grid-cols-2">
-          {[{ src: cells[picked]?.url, label: 'Front' }, { src: insideUrl, label: 'Inside' }].map(({ src, label }) => (
+          {[{ src: frontUrl(), label: 'Front' }, { src: insideUrl, label: 'Inside' }].map(({ src, label }) => (
             <div key={label} className="flex flex-col items-center">
               <div className="w-full max-w-[320px] overflow-hidden rounded-2xl border border-keeper-hair bg-white shadow-[0_24px_50px_-28px_rgba(33,29,25,0.4)]">
                 {src && <img src={src} alt={`${label} of the card`} crossOrigin="anonymous" className="aspect-square w-full object-cover" />}

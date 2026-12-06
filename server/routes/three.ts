@@ -19,6 +19,9 @@
 //
 //   POST /api/three/concepts       the director: brief in, four cards out
 //   POST /api/three/render         one front
+//   POST /api/three/render-photo   the picked front again, with them in it
+//                                  (Aidan 2026-12-06: "add their photo as
+//                                  the last step once a design is chosen")
 //   POST /api/three/render-inside  the inside of the picked card
 //   POST /api/three/cards          keep it: a `cards` row, source 'maker',
 //                                  so /buy, checkout and print are untouched
@@ -102,6 +105,15 @@ const frontSuffix = (frontText: string) => `
 THE WORDS ON THE FRONT, lettered exactly and nothing else written anywhere on the card: "${frontText}"
 Every letter correctly spelled and fully formed. The lettering sits well inside the edges with clear space around it; nothing is cut off.
 This image IS the front of the card: a flat, square, print-ready design filling the whole frame. No mock-up, no table, no hands, no envelope, no frame, no border, no second card.`;
+
+/** The photo step. A REDRAW from the director's brief with the photo
+ *  attached, not an edit of the drawn front: on the old route the edit
+ *  wedged people in half-photoreal while the redraw kept the idea, words
+ *  and colours and reworked the picture around them (Aidan 2026-09-03).
+ *  The face is the likeness; everything below the chin is the card's. */
+const cameoBlock = (who: string) => `
+
+THE PERSON IN THE ATTACHED PHOTO IS THE STAR OF THIS CARD. Draw ${who} into the picture described above as if the artist had always meant them to be there: in this card's own medium, palette, line and level of simplification, never photographic, never a cut-out stuck on top. THE FACE IS THE LIKENESS: face shape and features, hairstyle and colour, skin tone, glasses, facial hair, recognisable at a glance to someone who loves them, at portrait scale, facing the viewer, never a distant figure, never turned away. Everything below the chin belongs to the card: dress them for its world, give them its posture and expression, catch them doing whatever this card's world does. If the brief describes a person or character, that character IS them. Everyone in the photo appears, nobody extra, nobody dropped. Keep the words, the composition and the colours of the brief; the only change is that the person is them.`;
 
 const insideSuffix = (insideText: string) => insideText
   ? `
@@ -270,6 +282,43 @@ export function registerThreeRoutes(app: Express): void {
     }
   });
 
+  // ── The picked front, with them in it ──────────────────────────────
+  const photoBody = z.object({
+    setId: z.string().max(16),
+    slot: z.number().int().min(1).max(4),
+    image_prompt: z.string().min(20).max(3000),
+    front_text: z.string().min(1).max(120),
+    photo: dataImage,
+    who: z.string().max(60).optional(),
+  });
+  app.post('/api/three/render-photo', async (req: Request, res: Response) => {
+    if (!(await gate.render(req, res))) return;
+    const parsed = photoBody.safeParse(req.body);
+    if (!parsed.success) return fail(res, 400, 'That photo went missing. Try adding it again.');
+    const { setId, slot, image_prompt, front_text, photo, who } = parsed.data;
+    try {
+      const result = await getProvider(IMAGE_PROVIDER).generate({
+        prompt: image_prompt + cameoBlock(who?.trim() || 'the person in the photo') + frontSuffix(front_text),
+        referenceImageBase64: photo,
+        quality: IMAGE_QUALITY, size: '1024x1024', slot: SLOT, timeoutMs: CALL_TIMEOUT_MS,
+      });
+      void logGeneration({ cardId: null, slot: SLOT, templateId: null, templateVersion: null, provider: result.provider, model: result.model, quality: IMAGE_QUALITY, costCents: result.costCents, durationMs: result.durationMs, success: true, stage: 'cameo' });
+      // Slot 0 is their photo, slot 5 the front with them in it, so
+      // /admin/maker can show both beside the four (Aidan 2026-12-04 asked
+      // to see the photo each card was made from).
+      void keepThumb(req, setId, 0, photo);
+      void keepThumb(req, setId, 5, result.imageUrl);
+      if (!req.get('x-own-check')) logMakeStep('cameo', { setId, detail: String(slot) });
+      console.log(`[THREE] photo front for set ${setId} (slot ${slot}) drawn in ${result.durationMs}ms`);
+      res.json({ imageUrl: result.imageUrl });
+    } catch (err: any) {
+      void logGeneration({ cardId: null, slot: SLOT, templateId: null, templateVersion: null, provider: IMAGE_PROVIDER, model: IMAGE_PROVIDER, quality: IMAGE_QUALITY, costCents: 0, durationMs: 0, success: false, errorCode: err?.code ?? 'render-failed', stage: 'cameo' });
+      console.error(`[THREE] photo front for set ${setId} failed:`, err?.message ?? err);
+      const safety = /safety|moderation|content_policy/i.test(String(err?.message ?? err?.code));
+      fail(res, 502, safety ? "We couldn't draw from that photo. Try a different one." : "That one didn't come out. Try it again.", safety ? 'safety' : 'server');
+    }
+  });
+
   // ── The inside ─────────────────────────────────────────────────────
   const insideBody = z.object({
     setId: z.string().max(16),
@@ -314,6 +363,8 @@ export function registerThreeRoutes(app: Express): void {
     occasion: z.string().max(60),
     card: cardSchema,
     insideText: z.string().max(400),
+    /** The front is the photo redraw, not the drawn-only one. */
+    withPhoto: z.boolean().optional(),
   });
   app.post('/api/three/cards', async (req: Request, res: Response) => {
     if (!(await gate.save(req, res))) return;
@@ -331,7 +382,7 @@ export function registerThreeRoutes(app: Express): void {
         brief: { who, interest: b.brief.slice(0, 400), recipientName: who, tone: b.rude ? 'rude' : 'mix', occasion },
         resumeAt: 'done',
         insideMode: b.insideText.trim() ? 'own' : 'blank',
-        concept: { front_text: b.card.front_text, inside_text: b.card.inside_text, art_direction: b.card.world, palette: b.card.palette, setId: b.setId, tone: b.card.tone },
+        concept: { front_text: b.card.front_text, inside_text: b.card.inside_text, art_direction: b.card.world, palette: b.card.palette, setId: b.setId, tone: b.card.tone, withPhoto: !!b.withPhoto },
         message: b.insideText.trim() || undefined,
         recipient: { name: who, occasion },
         step: 5,
@@ -343,7 +394,7 @@ export function registerThreeRoutes(app: Express): void {
         conversationData: state as unknown as Record<string, unknown>, imageKey, viewToken: randomUUID().replace(/-/g, ''),
       }).returning({ id: cards.id });
       if (!req.get('x-own-check')) logMakeStep('finished', { occasion, setId: b.setId });
-      console.log(`[THREE] card ${card.id} saved from set ${b.setId} (${b.card.tone}${userId ? `, user ${userId}` : ', guest'})`);
+      console.log(`[THREE] card ${card.id} saved from set ${b.setId} (${b.card.tone}${b.withPhoto ? ', with photo' : ''}${userId ? `, user ${userId}` : ', guest'})`);
       res.json({ cardId: card.id, cardToken: imageKey, owned: !!userId, frontImageUrl: publicImageUrl(front.filename), insideImageUrl: inside ? publicImageUrl(inside.filename) : null, price: cardPrice('maker') });
     } catch (err) {
       console.error('[THREE] save failed:', err);

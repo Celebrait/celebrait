@@ -45,7 +45,7 @@ interface MenuGroup { label: string; items: readonly MenuItem[]; matches: (path:
 
 /** The two ways to make a card — each has its own landing page. */
 const PERSONALISED: readonly MenuItem[] = [
-  { label: 'Made for them', href: '/create', sub: 'Tell us who. We design three, you pick one. 3–5 minutes.', icon: Sparkles },
+  { label: 'Made for them', href: '/create', sub: 'Tell us who. We design four, you pick one. 3–5 minutes.', icon: Sparkles },
   { label: 'From your photo', href: '/photo', sub: 'Put them in any scene imaginable. 7–10 minutes.', icon: Camera },
 ];
 
@@ -114,7 +114,7 @@ export function KeeperHeader({ minimal: minimalProp = false }: { minimal?: boole
   // the header verb would only pull them out of it (audit 2026-09-09).
   // /make too: there the button linked to /make itself, which did nothing
   // visible but stripped the answers out of the address (launch audit 2026-11-26).
-  const hideCta = location === '/photo/make' || location === '/make' || location.startsWith('/buy/') || location.startsWith('/order/');
+  const hideCta = location === '/photo/make' || location === '/make' || location === '/create' || location.startsWith('/buy/') || location.startsWith('/order/');
   // On the Christmas page the button stays in Christmas. Bare /make asked six
   // everyday questions and brought the half-price strip back.
   const xmasQuery = new URLSearchParams(headerSearch).get('occasion') === 'christmas' ? '?occasion=christmas' : '';
@@ -128,8 +128,9 @@ export function KeeperHeader({ minimal: minimalProp = false }: { minimal?: boole
     </button>
   ) : (
     /* Signed out on the photo page → the PUBLIC photo maker; anywhere
-       else → the three-card builder. */
-    <Link href={onPhotoLp || !maker ? '/photo/make' : `/make${xmasQuery}`}>
+       else → the card builder at /create (the rebuilt route, 2026-12-06;
+       /make is the old one, left in place and unlinked). */
+    <Link href={onPhotoLp || !maker ? '/photo/make' : `/create${xmasQuery}`}>
       <button type="button" className={ctaCls}>Make a card</button>
     </Link>
   );

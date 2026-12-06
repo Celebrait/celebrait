@@ -20,6 +20,10 @@ type SetRow = {
   /** The three fronts as drawn for this set, by slot, picked or not.
    *  Null per slot where nothing was kept (sets before 2026-12-01). */
   renders: Array<string | null>;
+  /** /create from 2026-12-06: the photo they added and the picked front
+   *  redrawn with them in it. Null when they skipped the photo step. */
+  photo?: string | null;
+  cameo?: string | null;
 };
 type PhotoRow = {
   card_id: number; created_at: string; status: string; recipient: string | null; occasion: string | null;
@@ -55,7 +59,8 @@ const STEP_LABEL: Record<string, string> = {
   photo: 'Added a photo (pressed Next)',
   scene: 'Wrote the scene',
   generate: 'Pressed Generate',
-  drawn: 'Got their three cards',
+  drawn: 'Got their cards',
+  cameo: 'Drew them in from a photo',
   drawnPhoto: 'Front drawn',
   finishedPhoto: 'Finished the card (inside done)',
   buyPhoto: 'Tapped Send this card',
@@ -317,7 +322,7 @@ export default function AdminMakerPage() {
                       <span className="font-medium text-keeper-ink">{s.interest || '(nothing)'}</span>
                       {s.dislike && <><span className="text-keeper-meta"> · Can't stand: </span><span className="text-keeper-ink">{s.dislike}</span></>}
                     </p>
-                    <ol className="mt-2 grid gap-2 md:grid-cols-3">
+                    <ol className="mt-2 grid gap-2 md:grid-cols-4">
                       {s.fronts.map((f, i) => {
                         const isPick = s.picked === String(i + 1);
                         return (
@@ -336,6 +341,12 @@ export default function AdminMakerPage() {
                         );
                       })}
                     </ol>
+                    {(s.photo || s.cameo) && (
+                      <div className="mt-2 grid grid-cols-2 gap-2 sm:max-w-[320px]">
+                        {s.photo && <Thumb src={s.photo} href={s.photo} label="Their photo" />}
+                        {s.cameo && <Thumb src={s.cameo} href={s.cameo} label="Drawn in" />}
+                      </div>
+                    )}
                     {s.flagged && s.flagged.length > 0 && (
                       <details className="mt-2 text-xs text-keeper-meta">
                         <summary className="cursor-pointer">Shipped with {s.flagged.length} rule{s.flagged.length === 1 ? '' : 's'} still broken</summary>

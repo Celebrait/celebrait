@@ -23,7 +23,7 @@ import { db } from './db';
 import { users } from '@shared/schema';
 import { resolveStoredImageUrl } from './image-storage';
 
-export const MAKE_STEPS = ['landed', 'started', 'questions', 'drawn', 'picked', 'finished', 'buy'] as const;
+export const MAKE_STEPS = ['landed', 'started', 'questions', 'drawn', 'picked', 'cameo', 'finished', 'buy'] as const;
 /** The photo route's own journey (2026-11-27). 'drawn' and 'finished'
  *  are logged by the generator itself (background-generator.ts), so a
  *  closed tab can't lose them. */
@@ -45,7 +45,7 @@ export const PHOTO_STEPS = ['landed', 'started', 'popstart', 'popclose', 'exampl
 // quits at "What's their thing?" looked identical to one who never
 // touched the page (Aidan: about 3% of ad visitors start; is it the ad or
 // the questions?). Not a funnel rung of its own: it is read separately.
-const ALL_STEPS = ['landed', 'started', 'questions', 'answered', 'named', 'popstart', 'popclose', 'example', 'uploadtap', 'picker', 'chosen', 'photo', 'scene', 'generate', 'drawn', 'picked', 'finished', 'buy'] as const;
+const ALL_STEPS = ['landed', 'started', 'questions', 'answered', 'named', 'popstart', 'popclose', 'example', 'uploadtap', 'picker', 'chosen', 'photo', 'scene', 'generate', 'drawn', 'picked', 'cameo', 'finished', 'buy'] as const;
 export type MakeRoute = 'maker' | 'photo';
 export type MakeStep = (typeof ALL_STEPS)[number];
 
@@ -213,9 +213,10 @@ export function registerMakeInsights(app: Express): void {
                pk.detail as picked,
                fc.id as card_id,
                fc.front_image_path, fc.front_image_url,
-               -- The three fronts as drawn for this set, by slot (null
-               -- where a slot never finished drawing, or for sets made
-               -- before 2026-12-01).
+               -- The fronts as drawn for this set, by slot (null where a
+               -- slot never finished drawing, or for sets made before
+               -- 2026-12-01). Slot 0 is their photo and slot 5 the front
+               -- with them drawn in, on /create from 2026-12-06.
                (select jsonb_object_agg(r.slot, r.image_path) from make_renders r where r.set_id = s.set_id) as renders,
                (fc.id is not null and exists (
                  select 1 from studio_orders so where so.card_id = fc.id and so.payment_status = 'paid'
@@ -264,7 +265,9 @@ export function registerMakeInsights(app: Express): void {
         sets: (sets.rows as any[]).map(({ front_image_path, front_image_url, renders, ...r }) => ({
           ...r,
           front_src: resolveStoredImageUrl(front_image_path, front_image_url),
-          renders: [1, 2, 3].map((slot) => (renders && renders[String(slot)] ? resolveStoredImageUrl(renders[String(slot)], null) : null)),
+          renders: [1, 2, 3, 4].map((slot) => (renders && renders[String(slot)] ? resolveStoredImageUrl(renders[String(slot)], null) : null)),
+          photo: renders?.['0'] ? resolveStoredImageUrl(renders['0'], null) : null,
+          cameo: renders?.['5'] ? resolveStoredImageUrl(renders['5'], null) : null,
         })),
       });
     } catch (err) {
