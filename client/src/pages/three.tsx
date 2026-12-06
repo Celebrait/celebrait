@@ -451,7 +451,10 @@ export default function ThreePage() {
           >
             {writing ? <><Loader2 className="h-5 w-5 animate-spin" /> Reading what you wrote…</> : 'Make my three cards'}
           </button>
-          <p className="mt-3 text-center text-[12px] text-keeper-meta">Free to make. About two minutes. You only pay if you send one.</p>
+          {/* "About two minutes" until 2026-12-06, which contradicted the
+              wait screen's "under a minute" two taps later. One claim,
+              one number, and it is the drawing being timed. */}
+          <p className="mt-3 text-center text-[12px] text-keeper-meta">Free to make. Under a minute. You only pay if you send one.</p>
         </div>
       </Shell>
     );
@@ -583,7 +586,16 @@ export default function ThreePage() {
             ) : (
               <>
                 <h1 className="font-display text-[28px] font-bold leading-tight tracking-[-0.02em] text-keeper-ink sm:text-[32px]">Put {who} in it?</h1>
-                <p className="mt-2 text-[15px] text-keeper-body">Add a photo and we draw {who} into this card, in its own style. The words stay the same. You'll see both and choose. Optional.</p>
+                {/* HONEST ABOUT THE REDRAW (Aidan 2026-12-06: "should be
+                    clear that the design will change slightly but be kept
+                    the same, as the photo does alter the design"). This
+                    is not a face pasted into the picture they just
+                    picked: /api/three/render-photo draws the whole front
+                    again from the same scene brief and the same words,
+                    with the photo as the reference. Same idea, same
+                    style, different picture — and saying "the words stay
+                    the same" implied the rest did too. */}
+                <p className="mt-2 text-[15px] text-keeper-body">Add a photo and we draw {who} into this card. Same words, same style, same idea — but it's drawn again, so the picture won't be identical. You'll see both and keep the one you like. Optional.</p>
                 <PhotoTips mode="cameo" className="mt-4" />
                 {!photoConsent && <PhotoConsentLine className="mt-3" onConsent={() => { setPhotoConsent(true); rememberPhotoConsent(); }} />}
                 {photoNote && photoNote.tone !== 'good' && (
