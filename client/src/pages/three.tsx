@@ -27,8 +27,8 @@ import { makeStep, isOwnCheck } from '@/lib/make-steps';
 import { track } from '@/lib/pixel';
 import { friendlyError } from '@/lib/friendly-error';
 import { rackTokenKey } from '@/pages/buy';
-import { cardPrice, shippingPrice, christmasCardOffer, CARD_PRICES_GBP } from '@shared/pricing';
-import { CHRISTMAS_LAST_ORDER_LABEL } from '@shared/christmas';
+import { cardPrice, shippingPrice } from '@shared/pricing';
+import { SentenceBrief, loadSentence, sentenceProblem, sentenceToBrief, type SentenceParts } from '@/components/sentence-brief';
 import { formatMoney } from '@shared/market';
 
 /** The model's own one-word label for the card's angle ("Rude" when the switch is on). */
@@ -118,6 +118,12 @@ export default function ThreePage() {
   const [writing, setWriting] = useState(false);
   const [elapsedS, setElapsedS] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  // The everyday box is the same sentence as the Christmas doorway
+  // (components/sentence-brief.tsx). Its blanks live in sessionStorage,
+  // so arriving from the doorway, or coming back to change something,
+  // shows the sentence already filled in.
+  const [parts, setParts] = useState<SentenceParts>(loadSentence);
+  const [sentenceError, setSentenceError] = useState<string | null>(null);
   const [set, setSet] = useState<Set | null>(null);
   const [cells, setCells] = useState<Cell[]>([]);
   const [picked, setPicked] = useState<number | null>(null);
@@ -181,8 +187,12 @@ export default function ThreePage() {
     }
   };
 
-  const makeThree = async () => {
-    if (writing || brief.trim().length < 3) return;
+  // `input` carries a brief straight from the sentence: setBrief() won't
+  // have landed by the time this runs, so the fresh words travel in.
+  const makeThree = async (input?: { brief: string; name: string }) => {
+    const b = input?.brief ?? brief;
+    const n = input?.name ?? name;
+    if (writing || b.trim().length < 3) return;
     setError(null);
     setWriting(true);
     setPicked(null);
@@ -202,7 +212,7 @@ export default function ThreePage() {
     // ours) gets counted instead of silently missing a rung.
     makeStep('questions', { occasion: occasion || null });
     try {
-      const s: Set = await post('concepts', { brief: brief.trim(), name: name.trim() || undefined, rude, occasion: occasion || undefined });
+      const s: Set = await post('concepts', { brief: b.trim(), name: n.trim() || undefined, rude, occasion: occasion || undefined });
       setSet(s);
       setCells(s.cards.map(() => ({ busy: true })));
       setWriting(false);
@@ -236,6 +246,17 @@ export default function ThreePage() {
       setScreen('brief');
       setError(friendlyError(e, "That didn't work. Give it another go."));
     }
+  };
+
+  // Never a disabled button: a tap with a gap says which gap.
+  const makeFromSentence = () => {
+    const problem = sentenceProblem(parts);
+    if (problem) { setSentenceError(problem); return; }
+    const b = sentenceToBrief(parts);
+    const n = parts.name.trim();
+    setBrief(b);
+    setName(n);
+    void makeThree({ brief: b, name: n });
   };
 
   const autoRan = useRef(false);
@@ -340,15 +361,6 @@ export default function ThreePage() {
   };
 
   const price = `${formatMoney(cardPrice('maker'))} + ${formatMoney(shippingPrice())} postage`;
-  // The Christmas price says its own end date wherever it appears. This
-  // page states it as a sentence rather than a struck "was": a
-  // strikethrough is only an honest comparison while the date it returns
-  // on travels with it (DMCC 2024 / CMA), and the maker screens quote the
-  // price inside running copy where a struck number would read as noise.
-  // Same wording as the photo maker, so the two routes sound alike.
-  const xmasPriceNote = christmasCardOffer('maker')
-    ? ` That's the Christmas price, back to ${formatMoney(CARD_PRICES_GBP.maker)} after ${CHRISTMAS_LAST_ORDER_LABEL}.`
-    : '';
 
   // ── Screen 1b: the wait ──────────────────────────────────────────
   // One screen for the whole generation, hand-off or not: the three are
@@ -391,37 +403,23 @@ export default function ThreePage() {
             Tell us about them.<br />We'll make three cards.
           </h1>
           <p className="mt-3 text-[16px] leading-snug text-keeper-body">
-            Three different cards, each made for them. Pick your favourite, add your words, we print it and post it. {price}.{xmasPriceNote}
+            Three different cards, each made for them. Pick your favourite, add your words, we print it and post it. {price}.
           </p>
 
-          <label htmlFor="three-brief" className="mt-8 block text-[14px] font-semibold text-keeper-ink">Who is it for, and what are they like?</label>
-          <textarea
-            id="three-brief"
-            value={brief}
-            onChange={(e) => { setBrief(e.target.value); if (!started.current && e.target.value.trim()) { started.current = true; makeStep('started', { occasion: occasion || null }); } }}
-            placeholder="My dad, 60 next Saturday. Obsessed with his air fryer and Leeds United. Thinks he's a great dancer. Hates being called old."
-            rows={5}
-            maxLength={800}
-            className="mt-2 w-full resize-y rounded-2xl border border-keeper-hair bg-white px-4 py-3.5 text-[16px] leading-relaxed text-keeper-ink placeholder:text-keeper-meta/70 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
-            data-testid="three-brief"
-          />
-          <p className="mt-1.5 text-[12px] text-keeper-meta">The more real it is, the better the cards. In-jokes welcome.</p>
-
-          {/* Aidan's words, 2026-12-06. The old label asked what to call
-              them without saying where it goes; this one says the thing
-              worth knowing — a name typed here lands on all three
-              fronts. The "optional" tag is gone because the question
-              now carries its own no: leave it blank and there isn't one. */}
-          <label htmlFor="three-name" className="mt-6 block text-[14px] font-semibold text-keeper-ink">Do you want their name on the front?</label>
-          <input
-            id="three-name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Dad, Sarah, Big Steve"
-            maxLength={40}
-            className="mt-2 h-12 w-full rounded-full border border-keeper-hair bg-white px-4 text-[16px] text-keeper-ink placeholder:text-keeper-meta/70 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
-            data-testid="three-name"
-          />
+          {/* THE SENTENCE (Aidan 2026-12-08), replacing the open box and
+              the separate name field. Back from the Christmas doorway he
+              landed here and found the old box; both doors now ask the
+              same way. */}
+          <div className="mt-8">
+            <SentenceBrief
+              value={parts}
+              onChange={(p) => { setParts(p); setSentenceError(null); }}
+              occasion={occasion}
+              onSubmit={makeFromSentence}
+              onFirstTouch={() => { if (!started.current) { started.current = true; makeStep('started', { occasion: occasion || null }); } }}
+              error={sentenceError}
+            />
+          </div>
 
           <button
             type="button"
@@ -444,8 +442,8 @@ export default function ThreePage() {
 
           <button
             type="button"
-            onClick={() => void makeThree()}
-            disabled={writing || brief.trim().length < 3}
+            onClick={makeFromSentence}
+            disabled={writing}
             className="mt-6 inline-flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-cta px-6 text-[16px] font-semibold text-cta-foreground transition-colors hover:bg-cta-hover disabled:opacity-50"
             data-testid="three-make"
           >
@@ -690,7 +688,7 @@ export default function ThreePage() {
           <h1 className="font-display text-[28px] font-bold leading-tight tracking-[-0.02em] text-keeper-ink sm:text-[36px]">
             {set.recipient ? `${set.recipient}'s card is ready` : 'Your card is ready'}
           </h1>
-          <p className="mt-2 text-[15px] text-keeper-body">Printed on thick card and posted anywhere in the UK. {price}.{xmasPriceNote}</p>
+          <p className="mt-2 text-[15px] text-keeper-body">Printed on thick card and posted anywhere in the UK. {price}.</p>
         </div>
         <div className="mx-auto mt-8 grid max-w-2xl gap-6 sm:grid-cols-2">
           {[{ src: frontUrl(), label: 'Front' }, { src: insideUrl, label: 'Inside' }].map(({ src, label }) => (

@@ -17,7 +17,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { Sparkles, Loader2 } from 'lucide-react';
 import { useReducedMotion } from 'framer-motion';
-import { BriefQuestions, readBriefFromSearch, briefToSearch, briefFromIdea, ideaName, type Brief } from '@/components/brief-questions';
+import { BriefQuestions, readBriefFromSearch, briefToSearch, type Brief } from '@/components/brief-questions';
+import { SentenceBrief, loadSentence, sentenceProblem, sentenceToBrief, type SentenceParts } from '@/components/sentence-brief';
 import { ShimmerWord } from '@/pages/landing-keeper';
 import { KeeperHeader } from '@/components/landing/keeper-header';
 import { MadeCardsRow } from '@/components/made-cards-row';
@@ -47,88 +48,41 @@ import { makeStep } from '@/lib/make-steps';
 
 
 
-/** One box: what's the card idea? An example rotates in plain sight
- *  above the box (Aidan 2026-12-02: "a rotating example please so it's
- *  clear"). It first lived only in the placeholder, which is pale, and
- *  on a phone is half hidden behind the cursor. */
-/*  LONGER SINCE 2026-12-06, and that is the whole point. The first set
- *  was five to nine words with no age ("Nan and her Yorkshire terrier,
- *  Alfie"), written when the old engine threw most of a brief away. The
- *  rebuilt engine uses every detail it is given: the briefs behind the
- *  14 Christmas wall cards were about twenty-five words with an age and
- *  three specifics, and they are the best cards this has made. People
- *  write the length they are shown, so a short example was quietly
- *  teaching them to hand over less than the engine can use. Same seven
- *  people and the same jokes, now carrying an age and one more true
- *  detail each. Keep them under about 65 characters: they sit above the
- *  box and a third line pushes it down the phone screen. */
-const IDEA_EXAMPLES = [
-  'My dad, 62. Golf mad, blames the weather, never the swing.',
-  'My nan, 82. Bingo Tuesdays, custard creams, Alfie the terrier.',
-  "My husband, 41. Lycra, 5am rides, home before we're up.",
-  'Best mate, 29. West Brom till he dies. Can swear.',
-  'My sister, 34. Runs marathons and makes sure we all know.',
-  'Grandad, 78. The allotment, the marrows, flat cap on indoors.',
-  'Mum, 60. Gin at five and the dog, in that order.',
-];
-function QuickIdea({ xmas, idea, onType, onGo, onQuestions }: { xmas: boolean; idea: string; onType: (v: string) => void; onGo: () => void; onQuestions: () => void }) {
-  const [ex, setEx] = useState(0);
-  useEffect(() => {
-    if (idea) return;
-    const t = window.setInterval(() => setEx((i) => (i + 1) % IDEA_EXAMPLES.length), 3000);
-    return () => window.clearInterval(t);
-  }, [idea]);
-  const ready = idea.trim().length >= 3;
+/** THE SENTENCE (2026-12-08), replacing the one-line quick box. Aidan:
+ *  "simply not compelling at all when you land... make it read like an
+ *  inviting sentence." The old route's questions on one screen, as blanks
+ *  in a sentence (components/sentence-brief.tsx). The rotating examples
+ *  and "Rather answer a few questions?" went with the box: the sentence's
+ *  own placeholders are the example, and the sentence IS the questions. */
+function QuickIdea({ xmas, onFirstTouch, onGo }: { xmas: boolean; onFirstTouch: () => void; onGo: (p: SentenceParts) => void }) {
+  const [parts, setParts] = useState<SentenceParts>(loadSentence);
+  const [error, setError] = useState<string | null>(null);
+  const go = () => {
+    const problem = sentenceProblem(parts);
+    if (problem) { setError(problem); return; }
+    onGo(parts);
+  };
   return (
     <div className="mt-6 max-w-2xl">
-      {/* Christmas leads with the promise, not the instruction (Aidan
-          2026-12-06: "This Christmas / Give them a card they'll keep").
-          The eyebrow above and this line read as one sentence, which is
-          what the eyebrow was written for on 27 November; the headline it
-          led into was swapped for the box on 2 December and the pair
-          stopped parsing ("This Christmas... Tell us the card idea").
-          His words, unchanged. Everyday /create keeps the instruction as
-          its headline: there is no occasion there to promise anything
-          about. A heading, not a <label>, because it no longer describes
-          the box, and in quick mode it is the page's only h1. */}
+      {/* Aidan's words (2026-12-06), unchanged. The eyebrow above and this
+          line read as one sentence. Everyday keeps an instruction. */}
       <h1 className={`block text-[clamp(26px,4.4vw,44px)] leading-[1.1] text-balance ${DISPLAY}`}>
         {xmas ? <>Give them a card they&rsquo;ll keep</> : <>Tell us the card idea</>}
       </h1>
-      {/* The instruction moves here and takes the label with it: this is
-          the sentence that actually describes what goes in the box. */}
-      {/* The mechanic, in one breath (Aidan 2026-12-06: "make it super
-          clear that they just type who its for and an idea, and we'll
-          spin up 3 ideas"). The old line described the input and left
-          the output vague. This one says all three things an ad visitor
-          needs before they will type: what to give us, that giving it is
-          the whole job, and what comes back. "That's it" is doing real
-          work — the funnel says people leave before touching anything,
-          and the commonest reason is expecting to be made to fill in a
-          form. */}
-      <label htmlFor="quick-idea" className="mt-3 block text-[15px] leading-relaxed text-keeper-body">
-        Just type who it&rsquo;s for and your idea. That&rsquo;s it. We&rsquo;ll come back with three different {xmas ? 'Christmas ' : ''}cards and you pick your favourite.
-      </label>
-      <p className="mt-4 min-h-[2.75em] text-[15px] leading-snug text-keeper-meta" aria-hidden="true">
-        For example:{' '}
-        <span key={ex} className="text-keeper-ink animate-in fade-in slide-in-from-bottom-1 duration-500 motion-reduce:animate-none">&ldquo;{IDEA_EXAMPLES[ex]}&rdquo;</span>
+      <p className="mt-3 text-[15px] leading-relaxed text-keeper-body">
+        Fill in the gaps. We&rsquo;ll come back with three different {xmas ? 'Christmas ' : ''}cards and you pick your favourite.
       </p>
-      {/* 800, not 160: the old engine took one line, the new one reads a
-          paragraph and gets better the more it is given. */}
-      <textarea id="quick-idea" value={idea} onChange={(e) => onType(e.target.value.slice(0, 800))} rows={4} maxLength={800}
-        placeholder="Type it the way you'd say it" autoFocus
-        onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (ready) onGo(); } }}
-        className="mt-3 block w-full resize-none rounded-2xl border border-keeper-hair bg-white px-4 py-3.5 text-[17px] leading-snug text-keeper-ink placeholder:text-keeper-meta focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30"
-        data-testid="quick-idea" />
-      <div className="mt-4">
-        <button type="button" onClick={onGo} disabled={!ready} className={`${BTN_PRIMARY_LG} disabled:opacity-40`} data-testid="quick-idea-go">
+      <div className="mt-5">
+        <SentenceBrief value={parts} onChange={(p) => { setParts(p); setError(null); }} occasion={xmas ? 'christmas' : ''}
+          onSubmit={go} onFirstTouch={onFirstTouch} error={error} />
+      </div>
+      <div className="mt-6">
+        {/* Never disabled: a pale button on arrival reads as broken. It
+            says what's missing instead. */}
+        <button type="button" onClick={go} className={BTN_PRIMARY_LG} data-testid="quick-idea-go">
           <Sparkles className="h-4 w-4" /> Design my three cards
         </button>
       </div>
-      {/* The way back to the questions, for anyone who'd rather be asked
-          than write it out. Quiet on purpose: the box is the page. */}
-      <button type="button" onClick={onQuestions} className="mt-5 text-[14px] text-keeper-body underline decoration-keeper-hair underline-offset-4 hover:text-keeper-ink hover:decoration-keeper-ink" data-testid="quick-to-questions">
-        Rather answer a few questions?
-      </button>
     </div>
   );
 }
@@ -220,8 +174,7 @@ export default function DoorwayBPage() {
   // assumes a birthday and an adult today). ?quick=1 still forces the
   // box anywhere. Settable: "Rather answer a few questions?" swaps to
   // the questions in place for anyone who wants the control.
-  const [quickMode, setQuickMode] = useState<boolean>(() => xmas || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('quick')));
-  const [idea, setIdea] = useState('');
+  const [quickMode] = useState<boolean>(() => xmas || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('quick')));
   const [started, setStarted] = useState<boolean>(() => brief.who.trim().length > 0 || adMode || quickMode);
   // A short beat between the tap and the first question (Aidan: "a
   // loading spinner in the question area once clicked get started") —
@@ -250,7 +203,7 @@ export default function DoorwayBPage() {
   // so a phone's keyboard doesn't open halfway down the page.
   const backToTheBox = () => {
     window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
-    window.setTimeout(() => document.getElementById('quick-idea')?.focus({ preventScroll: true }), reduced ? 0 : 450);
+    window.setTimeout(() => document.querySelector<HTMLInputElement>('[data-testid="sentence-rel"]')?.focus({ preventScroll: true }), reduced ? 0 : 450);
   };
   // The wall itself lives in components/catalogue/card-drift.tsx (the
   // hand-picked carousel cards first, then a birthday shuffle). Only the
@@ -276,11 +229,10 @@ export default function DoorwayBPage() {
         <section className={`pb-16 md:pb-24 ${HERO_TOP}`}>
           <div className="mx-auto max-w-6xl px-6">
             {xmasArrival && <LeadTimeNotice occasion="christmas" link={false} className="mb-5 max-w-xl" />}
-            {/* The Christmas price, directly under the order-by note, the
-                same place and the same line the photo route shows it in.
-                Renders nothing once the cut-off passes, and it carries
-                "back to £6.99 after ..." itself: the struck price is only
-                honest while its end date travels with it. */}
+            {/* The price, directly under the order-by note, the same place
+                and the same line the photo route shows it in. Plain £4.99
+                plus postage since 2026-12-08: the permanent price, so no
+                strikethrough and no "back to" date (components/photo-offer). */}
             {xmasArrival && <PhotoOfferSlim source="maker" className="-mt-3 mb-5 max-w-xl" />}
             {/* Christmas (Aidan 2026-11-27): the eyebrow is a lead-in to the
                 headline, read as one sentence, so it's sentence case, not the
@@ -330,14 +282,15 @@ export default function DoorwayBPage() {
                 </div>
               </>
             ) : quickMode ? (
-              <QuickIdea xmas={xmas} idea={idea}
-                onQuestions={() => { makeStep('answered', { occasion: xmas ? 'christmas' : null, detail: 'to-questions' }); setQuickMode(false); }}
-                onType={(v) => { if (!idea && v) makeStep('answered', { occasion: xmas ? 'christmas' : null, detail: 'typing' }); setIdea(v); }}
-                onGo={() => {
-                  const b = briefFromIdea(idea, xmas ? 'christmas' : (brief.occasion || 'birthday'));
-                  makeStep('answered', { occasion: xmas ? 'christmas' : b.occasion, detail: 'idea' });
-                  makeStep('questions', { occasion: xmas ? 'christmas' : b.occasion });
-                  navigate(engineHref(idea, ideaName(idea) ?? '', b.occasion));
+              <QuickIdea xmas={xmas}
+                // Same step names as the quick box, so /admin/maker's
+                // rows read straight across the change.
+                onFirstTouch={() => makeStep('answered', { occasion: xmas ? 'christmas' : null, detail: 'typing' })}
+                onGo={(p) => {
+                  const occ = xmas ? 'christmas' : (brief.occasion || 'birthday');
+                  makeStep('answered', { occasion: occ, detail: 'idea' });
+                  makeStep('questions', { occasion: occ });
+                  navigate(engineHref(sentenceToBrief(p), p.name.trim(), occ));
                 }} />
             ) : (
               /* Get started swaps the copy for the questions, one at a

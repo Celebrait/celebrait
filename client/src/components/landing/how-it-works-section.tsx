@@ -162,7 +162,8 @@ const COPY: Record<Door | 'makerChristmas', { eyebrow: string; heading: string; 
       // above says, in the same words. He asked for the mechanic to be
       // unmistakable, and a visitor who scrolls past the box reads these
       // four lines instead of it.
-      { label: 'Tell us the card idea', body: 'Just who it’s for and your idea. One line is plenty.' },
+      // Body follows the sentence (2026-12-08): fill in the gaps, not "one line".
+      { label: 'Tell us the card idea', body: 'Who it’s for and what they love. Fill in the gaps, that’s all.' },
       { label: 'Get three bespoke designs in under a minute', body: 'Three different cards, written and drawn from what you typed. You pick your favourite.' },
       // The photo step (Aidan 2026-11-18). First built as step 4, then
       // swapped with the inside ("swap 3/4") so the page runs in the
