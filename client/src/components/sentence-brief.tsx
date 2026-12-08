@@ -101,15 +101,31 @@ function occasionPhrase(slug: string): string {
   return `${/^[aeiou]/i.test(word) ? 'an' : 'a'} ${word} card`;
 }
 
-// Inline blanks: an underline in the sentence, not a box. Width follows
-// what's in it (or the example) so the sentence never jumps a line for
-// a two-letter answer.
-const BLANK = 'mx-0.5 inline-block rounded-none border-0 border-b-2 border-brand bg-transparent px-0.5 py-0 align-baseline font-[inherit] text-[inherit] leading-[inherit] text-brand-dark placeholder:text-brand/40 focus:bg-brand-muted/60 focus:outline-none';
-// maxWidth: a long answer ("Leeds United and the pub quiz") wraps to its own
-// line rather than pushing the page sideways on a phone.
-const w = (v: string, ex: string, min = 2) => ({ width: `${Math.max(min, (v || ex).length + 0.6)}ch`, maxWidth: '100%' });
+// THE GAPS (second pass, Aidan 2026-12-08: "the text that people input
+// needs PROPER work... clear what people are supposed to do"). The first
+// pass drew each gap as an underline holding a pale example ("Dad",
+// "62", "golf"), which read as a sentence already written. Now a gap
+// looks like a gap:
+//   empty   dashed violet box, the hint inside in small plain type, so
+//           it reads as an instruction and never as an answer
+//   next    the one to fill now (who, then a love) solid and lit, so the
+//           eye knows where to start
+//   filled  a violet highlight in the display face, so the finished
+//           sentence reads back as theirs
+const GAP = 'ml-1.5 mr-0.5 my-1 inline-block h-[1.45em] rounded-lg border-2 px-2 py-0 align-baseline font-[inherit] text-[inherit] leading-[1.3] outline-none transition-colors placeholder:font-sans placeholder:text-[15px] placeholder:font-normal placeholder:text-keeper-meta focus:border-solid focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/15';
+const gapState = (v: string, next: boolean) => v.trim()
+  ? 'border-transparent bg-brand-muted font-semibold text-brand-dark'
+  : next
+    ? 'border-solid border-brand bg-white ring-4 ring-brand/15'
+    : 'border-dashed border-brand/45 bg-white';
+// Filled, the box hugs the words in the display face; empty, it fits the
+// hint in its small sans (about 8px a letter). Never wider than the line.
+const gapW = (v: string, hint: string) => ({
+  width: v ? `calc(${v.length + 0.5}ch + 1.25rem)` : `${Math.round(hint.length * 8 + 30)}px`,
+  maxWidth: '100%',
+});
 
-export function SentenceBrief({ value, onChange, occasion, onSubmit, onFirstTouch, error }: {
+export function SentenceBrief({ value, onChange, occasion, onSubmit, onFirstTouch, error, headingClass, lede }: {
   value: SentenceParts;
   onChange: (p: SentenceParts) => void;
   /** Occasion slug ('christmas', 'birthday') or '' for any card. */
@@ -119,6 +135,12 @@ export function SentenceBrief({ value, onChange, occasion, onSubmit, onFirstTouc
   /** Once, on the first thing they do — the funnel's "started typing". */
   onFirstTouch?: () => void;
   error?: string | null;
+  /** Given, "Design me a Christmas card" is the page's <h1> in this
+   *  class and the gaps follow under it (the Christmas doorway, Aidan
+   *  2026-12-08: "Make Design me a christmas card the headline"). */
+  headingClass?: string;
+  /** One plain line between the heading and the gaps: what to do. */
+  lede?: React.ReactNode;
 }) {
   const touched = useRef(false);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -132,6 +154,7 @@ export function SentenceBrief({ value, onChange, occasion, onSubmit, onFirstTouc
   const who = pronoun(value.rel);
   const subj = who === 'she' ? 'She' : who === 'he' ? 'He' : 'They';
   const poss = who === 'she' ? 'her' : who === 'he' ? 'his' : 'their';
+  const loves = who === 'they' ? 'love' : 'loves';
   const enter = (e: React.KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); onSubmit?.(); } };
   const setLike = (i: number, v: string) => set({ likes: value.likes.map((l, j) => (j === i ? v : l)) });
   // Focus the new blank once it exists. A timeout raced the render and
@@ -148,50 +171,67 @@ export function SentenceBrief({ value, onChange, occasion, onSubmit, onFirstTouc
     focusLike.current = value.likes.length;
     set({ likes: [...value.likes, ''] });
   };
+  // Where to start: who it's for, then the first thing they love. The
+  // optional gaps (name, age) never take the light, so skipping them
+  // doesn't leave a box shouting at you.
+  const nextGap = !value.rel.trim() ? 'rel' : !value.likes[0]?.trim() ? 'like0' : null;
+  const likeHints = [`something ${who === 'they' ? 'they' : subj.toLowerCase()} ${loves}`, 'something else', 'and another'];
+  const nameHint = `${poss} name (optional)`;
 
   return (
     <div data-testid="sentence-brief">
-      <p className="font-display text-[22px] leading-[1.85] text-keeper-ink sm:text-[26px]">
-        Design me {occasionPhrase(occasion)} for my
-        <input aria-label="Who it's for" value={value.rel} onChange={(e) => set({ rel: e.target.value.slice(0, 30) })} onKeyDown={enter}
-          placeholder="Dad" autoComplete="off" className={BLANK} style={w(value.rel, 'Dad', 3)} data-testid="sentence-rel" />,
-        <input ref={nameRef} aria-label="Their name, for the front (optional)" value={value.name} onChange={(e) => set({ name: e.target.value.slice(0, 30) })} onKeyDown={enter}
-          placeholder={`${poss} name`} autoComplete="off" autoCapitalize="words" className={BLANK} style={w(value.name, `${poss} name`)} data-testid="sentence-name" />.
-        {' '}{subj}{who === 'they' ? '’re' : '’s'}
-        <input aria-label="Their age (optional)" value={value.age} onChange={(e) => set({ age: e.target.value.replace(/\D/g, '').slice(0, 3) })} onKeyDown={enter}
-          placeholder="62" inputMode="numeric" autoComplete="off" className={BLANK} style={w(value.age, '62')} data-testid="sentence-age" />,
-        {' '}and {subj.toLowerCase()} {who === 'they' ? 'love' : 'loves'}
-        {value.likes.map((l, i) => (
-          <span key={i}>
-            {i > 0 && ' and'}
-            <input ref={(el) => { likeRefs.current[i] = el; }} aria-label={i === 0 ? 'Something they love' : 'Something else they love'} value={l}
-              onChange={(e) => setLike(i, e.target.value.slice(0, 60))} onKeyDown={enter}
-              placeholder={LIKE_EXAMPLES[i]} autoComplete="off" className={BLANK} style={w(l, LIKE_EXAMPLES[i], 4)} data-testid={`sentence-like-${i + 1}`} />
-          </span>
-        ))}
-        {value.likes.length < MAX_LIKES && (
-          <button type="button" onClick={addLike}
-            className="ml-1.5 inline-flex -translate-y-0.5 items-center rounded-full border border-dashed border-brand/50 px-2.5 py-0 align-middle font-sans text-[15px] leading-7 text-brand-dark transition-colors hover:border-brand hover:bg-brand-muted/50"
-            data-testid="sentence-add-like">
-            + and
-          </button>
-        )}
-      </p>
+      {headingClass && <h1 className={headingClass}>Design me {occasionPhrase(occasion)}</h1>}
+      {lede && <p className="mt-3 font-sans text-[15px] leading-relaxed text-keeper-body sm:text-[16px]">{lede}</p>}
+      <div className={`font-display text-[22px] leading-[1.6] text-keeper-ink sm:text-[28px] ${headingClass ? 'mt-4' : ''}`}>
+        <p>
+          {!headingClass && <>Design me {occasionPhrase(occasion)} </>}for my
+          <input aria-label="Who it's for" value={value.rel} onChange={(e) => set({ rel: e.target.value.slice(0, 30) })} onKeyDown={enter}
+            placeholder="who's it for?" autoComplete="off" className={`${GAP} ${gapState(value.rel, nextGap === 'rel')}`} style={gapW(value.rel, "who's it for?")} data-testid="sentence-rel" />,
+          <input ref={nameRef} aria-label="Their name, for the front (optional)" value={value.name} onChange={(e) => set({ name: e.target.value.slice(0, 30) })} onKeyDown={enter}
+            placeholder={nameHint} autoComplete="off" autoCapitalize="words" className={`${GAP} ${gapState(value.name, false)}`} style={gapW(value.name, nameHint)} data-testid="sentence-name" />.
+        </p>
 
-      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Who it's for">
-        {CHIPS.map((c) => {
-          const on = value.rel.trim().toLowerCase() === c.toLowerCase();
-          return (
-            <button key={c} type="button" aria-pressed={on}
-              onClick={() => { set({ rel: c }); nameRef.current?.focus(); }}
-              className={`rounded-full border px-3.5 py-1.5 text-[14px] transition-colors ${on ? 'border-brand bg-brand-muted font-semibold text-brand-dark' : 'border-brand/25 bg-white text-keeper-body hover:border-brand/60'}`}>
-              {c}
+        {/* Right under the gap they answer, not after the whole sentence:
+            the first pass put them at the bottom, a screen away from the
+            "who" they fill on a phone. */}
+        <div className="mb-4 mt-2 flex flex-wrap gap-2 font-sans" role="group" aria-label="Who it's for">
+          {CHIPS.map((c) => {
+            const on = value.rel.trim().toLowerCase() === c.toLowerCase();
+            return (
+              <button key={c} type="button" aria-pressed={on}
+                onClick={() => { set({ rel: c }); nameRef.current?.focus(); }}
+                className={`rounded-full border px-3.5 py-1.5 text-[14px] leading-5 transition-colors ${on ? 'border-brand bg-brand font-semibold text-white' : 'border-brand/25 bg-white text-keeper-body hover:border-brand/60'}`}>
+                {c}
+              </button>
+            );
+          })}
+        </div>
+
+        <p>
+          {subj}{who === 'they' ? '’re' : '’s'}
+          <input aria-label="Their age (optional)" value={value.age} onChange={(e) => set({ age: e.target.value.replace(/\D/g, '').slice(0, 3) })} onKeyDown={enter}
+            placeholder="age" inputMode="numeric" autoComplete="off" className={`${GAP} ${gapState(value.age, false)}`} style={gapW(value.age, 'age')} data-testid="sentence-age" />
+          and {subj.toLowerCase()} {loves}
+          {value.likes.map((l, i) => (
+            <span key={i}>
+              {i > 0 && ' and'}
+              <input ref={(el) => { likeRefs.current[i] = el; }} aria-label={i === 0 ? 'Something they love' : 'Something else they love'} value={l}
+                onChange={(e) => setLike(i, e.target.value.slice(0, 60))} onKeyDown={enter}
+                placeholder={likeHints[i]} autoComplete="off" className={`${GAP} ${gapState(l, i === 0 && nextGap === 'like0')}`} style={gapW(l, likeHints[i])} data-testid={`sentence-like-${i + 1}`} />
+            </span>
+          ))}
+          {value.likes.length < MAX_LIKES && (
+            <button type="button" onClick={addLike}
+              className="ml-1 inline-flex -translate-y-1 items-center rounded-full border border-brand/40 bg-white px-3 align-middle font-sans text-[14px] font-medium leading-7 text-brand-dark transition-colors hover:border-brand hover:bg-brand-muted/60"
+              data-testid="sentence-add-like">
+              + add another
             </button>
-          );
-        })}
+          )}
+        </p>
       </div>
-      <p className="mt-3 text-[13px] text-keeper-meta">The name goes on the front. Leave it blank if you&rsquo;d rather not.</p>
-      {error && <p className="mt-3 text-[14px] text-accent-red-dark" role="alert">{error}</p>}
+
+      <p className="mt-3 text-[13px] text-keeper-meta">Their name goes on the front of the card. Leave it out if you&rsquo;d rather.</p>
+      {error && <p className="mt-3 text-[14px] font-medium text-accent-red-dark" role="alert">{error}</p>}
     </div>
   );
 }

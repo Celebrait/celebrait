@@ -34,7 +34,6 @@ import { useRackEnabled } from '@/hooks/use-rack';
 import { cardPrice, shippingPrice } from '@shared/pricing';
 import { formatMoney } from '@shared/market';
 import { LeadTimeNotice } from '@/components/lead-time-notice';
-import { PhotoOfferSlim } from '@/components/photo-offer';
 import { HandoverSection } from '@/components/landing/handover-section';
 import { HowItWorksSection } from '@/components/landing/how-it-works-section';
 import { OccasionCaptureSection } from '@/pages/landing-keeper';
@@ -63,19 +62,16 @@ function QuickIdea({ xmas, onFirstTouch, onGo }: { xmas: boolean; onFirstTouch: 
     onGo(parts);
   };
   return (
-    <div className="mt-6 max-w-2xl">
-      {/* Aidan's words (2026-12-06), unchanged. The eyebrow above and this
-          line read as one sentence. Everyday keeps an instruction. */}
-      <h1 className={`block text-[clamp(26px,4.4vw,44px)] leading-[1.1] text-balance ${DISPLAY}`}>
-        {xmas ? <>Give them a card they&rsquo;ll keep</> : <>Tell us the card idea</>}
-      </h1>
-      <p className="mt-3 text-[15px] leading-relaxed text-keeper-body">
-        Fill in the gaps. We&rsquo;ll come back with three different {xmas ? 'Christmas ' : ''}cards and you pick your favourite.
-      </p>
-      <div className="mt-5">
-        <SentenceBrief value={parts} onChange={(p) => { setParts(p); setError(null); }} occasion={xmas ? 'christmas' : ''}
-          onSubmit={go} onFirstTouch={onFirstTouch} error={error} />
-      </div>
+    <div className="mt-1 max-w-2xl">
+      {/* The sentence IS the headline (Aidan 2026-12-08: "Make Design me
+          a christmas card the headline"). "This Christmas" and "Give them
+          a card they'll keep" went: two headlines before the first gap
+          pushed the form down a phone screen. One line under the heading
+          says what to do; the gaps show where. */}
+      <SentenceBrief value={parts} onChange={(p) => { setParts(p); setError(null); }} occasion={xmas ? 'christmas' : ''}
+        onSubmit={go} onFirstTouch={onFirstTouch} error={error}
+        headingClass={`block text-[clamp(34px,5.6vw,60px)] leading-[1.04] text-balance ${DISPLAY}`}
+        lede={<>Fill in the gaps below. We&rsquo;ll draw three different {xmas ? 'Christmas ' : ''}cards and you pick your favourite.</>} />
       <div className="mt-6">
         {/* Never disabled: a pale button on arrival reads as broken. It
             says what's missing instead. */}
@@ -229,17 +225,15 @@ export default function DoorwayBPage() {
         <section className={`pb-16 md:pb-24 ${HERO_TOP}`}>
           <div className="mx-auto max-w-6xl px-6">
             {xmasArrival && <LeadTimeNotice occasion="christmas" link={false} className="mb-5 max-w-xl" />}
-            {/* The price, directly under the order-by note, the same place
-                and the same line the photo route shows it in. Plain £4.99
-                plus postage since 2026-12-08: the permanent price, so no
-                strikethrough and no "back to" date (components/photo-offer). */}
-            {xmasArrival && <PhotoOfferSlim source="maker" className="-mt-3 mb-5 max-w-xl" />}
+            {/* The price line that sat here went 2026-12-08 (Aidan: "Remove
+                the 4.99 plus 2.95 line"). The price still shows under the
+                button, before anyone commits to anything. */}
             {/* Christmas (Aidan 2026-11-27): the eyebrow is a lead-in to the
                 headline, read as one sentence, so it's sentence case, not the
                 house uppercase label. */}
-            {xmas
-              ? <p className="text-[15px] font-semibold text-keeper-gold">This Christmas</p>
-              : <p className={EYEBROW}>Unbinnable Greetings Cards</p>}
+            {/* No eyebrow at Christmas: "This Christmas" went with the old
+                headline (Aidan 2026-12-08); the heading says Christmas. */}
+            {!xmas && <p className={EYEBROW}>Unbinnable Greetings Cards</p>}
             {starting ? (
               <div className="mt-4 flex min-h-[300px] max-w-3xl items-center justify-center" role="status" aria-label="Loading the questions">
                 <Loader2 className="h-14 w-14 animate-spin text-keeper-gold" strokeWidth={1.5} />
