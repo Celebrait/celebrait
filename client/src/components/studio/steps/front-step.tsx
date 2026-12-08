@@ -11,16 +11,16 @@
 // Picking it swaps the input for a confirmed-blank panel, the same
 // shape inside-step uses, so the two steps feel like siblings.
 //
-// Empty-write is still a valid "use the default" path — the server
-// falls back to deriveDefaultFrontText when state.front.text is blank
-// AND mode !== 'none'. Only mode='none' skips the headline entirely.
+// Empty-write leaves the front with no words (Aidan 2026-12-05): there is
+// no longer a made-up default ("Merry Christmas, Steve") behind an empty
+// box. deriveDefaultFrontText now returns ''.
 
 import { useEffect, useRef, useState } from 'react';
 import { Check, FileText, PenLine, Type } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { CardDraftState } from '@shared/schema';
-import { deriveDefaultFrontText } from '@shared/schema';
+import { christmasPhase } from '@shared/christmas';
 
 interface FrontStepProps {
   state: CardDraftState;
@@ -53,11 +53,6 @@ export function FrontStep({ state, onChange }: FrontStepProps) {
 
   return (
     <div className="max-w-2xl mx-auto space-y-4">
-      <p className="text-sm text-stone-600">
-        A short line that sits with the scene — sometimes folded in,
-        sometimes set above. Keep it brief; a few words read best.
-      </p>
-
       {isNone ? (
         <NoTextPanel onUndo={switchToWrite} />
       ) : (
@@ -85,11 +80,11 @@ function SkipFrontTextCard({ onPick }: { onPick: () => void }) {
         <FileText className="w-4 h-4" strokeWidth={1.75} />
       </span>
       <div>
-        <div className="text-sm font-medium text-ink">
+        <div className="text-sm font-medium text-keeper-ink">
           Skip the front text
         </div>
-        <p className="text-xs text-stone-500 mt-0.5">
-          No headline — the scene speaks for itself.
+        <p className="text-xs text-keeper-meta mt-0.5">
+          No headline. The scene speaks for itself.
         </p>
       </div>
     </button>
@@ -108,11 +103,11 @@ function NoTextPanel({ onUndo }: { onUndo: () => void }) {
           <Check className="w-4 h-4" strokeWidth={3} />
         </div>
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-ink">
+          <p className="text-sm font-semibold text-keeper-ink">
             We'll leave the front text-free
           </p>
-          <p className="text-xs text-stone-600 mt-0.5">
-            The scene stands alone — no headline, no greeting overlaid
+          <p className="text-xs text-keeper-body mt-0.5">
+            The scene stands alone: no headline, no greeting overlaid
             on the image.
           </p>
         </div>
@@ -138,7 +133,12 @@ function WriteField({
   state: CardDraftState;
   onChange: (patch: Partial<CardDraftState>) => void;
 }) {
-  const defaultText = deriveDefaultFrontText(state);
+  // An EXAMPLE only, shown as the placeholder: nothing is printed unless
+  // they type it.
+  const name = state.recipient?.name?.trim();
+  const example = christmasPhase() === 'open'
+    ? `Merry Christmas${name ? `, ${name}` : ''}`
+    : `Happy Birthday${name ? `, ${name}` : ''}`;
 
   // Local value so typing doesn't fire a save per keystroke. Commits
   // on blur. Input starts empty — the derived default lives in the
@@ -161,9 +161,8 @@ function WriteField({
   const commit = () => {
     const trimmed = local.trim();
     if (!trimmed) {
-      // Empty field = use default downstream (server falls back to
-      // deriveDefaultFrontText when state.front.text is absent), so we
-      // deliberately keep state.front.text undefined for empty input.
+      // Empty field = no words on the front (the server prints nothing
+      // when state.front.text is absent), so keep it undefined.
       if (state.front?.text !== undefined) {
         onChange({
           front: { ...state.front, mode: 'write', text: undefined },
@@ -184,16 +183,16 @@ function WriteField({
 
   return (
     <div
-      className="bg-white border border-stone-200 rounded-xl p-4 sm:p-5 shadow-sm"
+      className="bg-white border border-keeper-hair rounded-xl p-4 sm:p-5 shadow-sm"
       data-testid="front-write-field"
     >
       <Label
         htmlFor="front-text"
-        className="flex items-center gap-1.5 text-sm text-ink mb-2"
+        className="flex items-center gap-1.5 text-sm text-keeper-ink mb-2"
       >
         <Type className="w-4 h-4 text-brand" strokeWidth={1.75} aria-hidden="true" />
         Front headline
-        <span className="ml-1 text-xs text-stone-400 font-normal">optional</span>
+        <span className="ml-1 text-xs text-keeper-meta font-normal">optional</span>
       </Label>
       <Input
         ref={inputRef}
@@ -201,17 +200,15 @@ function WriteField({
         value={local}
         onChange={(e) => setLocal(e.target.value)}
         onBlur={commit}
-        placeholder={defaultText || 'Happy Birthday'}
+        placeholder={`e.g. ${example}`}
         className="bg-white border-brand-light focus-visible:border-brand focus-visible:ring-brand/20"
         data-testid="input-front-text"
       />
       <div className="flex items-center justify-between mt-1">
-        <p className="text-[11px] text-stone-400">
+        <p className="text-[11px] text-keeper-meta">
           {local.length > 0
             ? `${local.length} characters`
-            : defaultText
-              ? `Leave blank to use "${defaultText}".`
-              : 'Type a short headline, or skip below.'}
+            : 'Leave it blank and the front has no words.'}
         </p>
       </div>
     </div>
