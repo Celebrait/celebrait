@@ -399,19 +399,15 @@ export default function ThreePage() {
       <Shell>
         <div className="mx-auto max-w-2xl">
           <LeadTimeNotice className="mb-6" occasion={occasion.toLowerCase()} />
-          <h1 className="font-display text-[32px] font-bold leading-[1.05] tracking-[-0.02em] text-keeper-ink sm:text-[44px] [text-wrap:balance]">
-            Tell us about them.<br />We'll make three cards.
-          </h1>
-          <p className="mt-3 text-[16px] leading-snug text-keeper-body">
-            Three different cards, each made for them. Pick your favourite, add your words, we print it and post it. {price}.
-          </p>
-
           {/* THE SENTENCE (Aidan 2026-12-08), replacing the open box and
-              the separate name field. Back from the Christmas doorway he
-              landed here and found the old box; both doors now ask the
-              same way. */}
-          <div className="mt-8">
+              the separate name field, and now the headline too: "Design
+              me a card" in place of "Tell us about them. We'll make three
+              cards." (his yes, same day), so both doors read the same.
+              The price moved under the button, as on the Christmas page. */}
+          <div>
             <SentenceBrief
+              headingClass="font-display text-[34px] font-bold leading-[1.04] tracking-[-0.02em] text-keeper-ink sm:text-[48px] [text-wrap:balance]"
+              lede={<>Fill in the gaps below. We&rsquo;ll draw three different cards and you pick your favourite.</>}
               value={parts}
               onChange={(p) => { setParts(p); setSentenceError(null); }}
               occasion={occasion}
@@ -452,7 +448,7 @@ export default function ThreePage() {
           {/* "About two minutes" until 2026-12-06, which contradicted the
               wait screen's "under a minute" two taps later. One claim,
               one number, and it is the drawing being timed. */}
-          <p className="mt-3 text-center text-[12px] text-keeper-meta">Free to make. Under a minute. You only pay if you send one.</p>
+          <p className="mt-3 text-center text-[12px] text-keeper-meta">{price}. Free to make. Under a minute. You only pay if you send one.</p>
         </div>
       </Shell>
     );
