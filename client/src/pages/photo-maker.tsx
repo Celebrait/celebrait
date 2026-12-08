@@ -19,7 +19,7 @@
 import { occasionLabelMid } from '@/lib/occasion-label';
 import { makeStep } from '@/lib/make-steps';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { christmasPhase, CHRISTMAS_LAST_ORDER_LABEL } from '@shared/christmas';
+import { christmasPhase } from '@shared/christmas';
 import { friendlyError } from '@/lib/friendly-error';
 import { Link, useLocation, useSearch } from 'wouter';
 import { ChevronLeft, ChevronRight, Loader2, Sparkles } from 'lucide-react';
@@ -44,7 +44,7 @@ import { getOccasionLabel } from '@/components/studio/scene-presets';
 import { useLocalCardMaker } from '@/hooks/use-local-card-maker';
 import { GuestPhotoContext, useGuestPhotos, getGuestPhotoBlobs, clearGuestPhotos, discardGuestSession, photoThumbSrc } from '@/lib/guest-photos';
 import { CARD_MAKER_STEPS, type CardDraftState } from '@shared/schema';
-import { cardPrice, shippingPrice, DRAW_TIME, christmasPhotoOffer, CARD_PRICES_GBP } from '@shared/pricing';
+import { cardPrice, shippingPrice, DRAW_TIME } from '@shared/pricing';
 import { useFirstCardOnUs } from '@/hooks/use-first-card-offer';
 import { formatMoney } from '@shared/market';
 
@@ -449,7 +449,6 @@ function GateStep({ state, photos, allReady, authed, beta, error, onEdit, onSign
             ) : (
               <>
                 Printed and posted, a card is {formatMoney(cardPrice('photo'))} plus {formatMoney(shippingPrice())} postage.
-                {christmasPhotoOffer() && <> That’s the Christmas price, back to {formatMoney(CARD_PRICES_GBP.photo)} after {CHRISTMAS_LAST_ORDER_LABEL}.</>}
               </>
             )}
           </p>

@@ -86,11 +86,11 @@ export async function injectSeoAsync(templateHtml: string, requestPath: string):
  *  left alone here (shared/pricing.ts owns them). */
 const SHELL_ORIGIN = 'https://www.celebrait.co.uk';
 
-/** The price quoted in a template card's meta description. ⚠️ GB still
- *  says the retired flat £8.99 (kept byte-identical during the market
- *  switch, 2026-10-15); it should become cardPrice('rack') like ZA. */
+/** The price quoted in a template card's meta description. GB said the
+ *  retired flat £8.99 here until 2026-12-08 — Google was being told a
+ *  price we stopped charging in August. Now the real one in every market. */
 function templateCardPrice(): string {
-  return market().id === 'GB' ? '£8.99' : formatMoney(cardPrice('rack'));
+  return formatMoney(cardPrice('rack'));
 }
 export function marketizeShell(html: string): string {
   const m = market();

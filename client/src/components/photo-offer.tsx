@@ -1,53 +1,43 @@
-// client/src/components/photo-offer.tsx — the Christmas price on photo
-// cards, said where the photo ad lands (Aidan 2026-12-03: "put the price on
-// this page clear as an offer, cross out old price, design before you pay").
+// client/src/components/photo-offer.tsx — the price, said where the ad
+// lands (Aidan 2026-12-03: "put the price on this page clear", "design
+// before you pay").
 //
-// The struck £6.99 ALWAYS travels with "Back to £6.99 after ...": that line
-// is what makes the strikethrough an honest comparison rather than a fake
-// "was" price (see CHRISTMAS_PHOTO_PRICE in shared/pricing.ts). Renders
-// nothing once the Christmas price has ended.
+// NO STRIKETHROUGH, ANYWHERE (2026-12-08). These showed £6.99 struck
+// through beside a £4.99 "Christmas price" with "back to £6.99 after 14
+// December". Aidan then made £4.99 the permanent price on every door, so
+// there is no price to go back to — and a struck "was" figure with no
+// genuine return is a misleading reference price (DMCC Act 2024). The
+// components stay because the pages still want the price said plainly;
+// they just say one number now. If a real, dated offer ever comes back,
+// the strikethrough comes back WITH its end date, never without.
 
 import { useState } from 'react';
-import { christmasPhotoOffer, christmasCardOffer, shippingPrice, DRAW_TIME, MAKE_TIME, type CardSource } from '@shared/pricing';
-import { CHRISTMAS_LAST_ORDER_LABEL, christmasOrderLine } from '@shared/christmas';
+import { cardPrice, shippingPrice, DRAW_TIME, MAKE_TIME, type CardSource } from '@shared/pricing';
+import { christmasPhase, christmasOrderLine } from '@shared/christmas';
 import { formatMoney } from '@shared/market';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { makeStep } from '@/lib/make-steps';
 
 export function PhotoOffer({ className = '' }: { className?: string }) {
-  const offer = christmasPhotoOffer();
-  if (!offer) return null;
   return (
     <div className={`rounded-xl border border-brand-light bg-white px-4 py-3 ${className}`} data-testid="photo-offer">
       <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-        <s className="text-[17px] text-keeper-meta" aria-label={`Was ${formatMoney(offer.was)}`}>{formatMoney(offer.was)}</s>
-        <span className="font-display text-[30px] font-bold leading-none tracking-[-0.02em] text-keeper-ink">{formatMoney(offer.now)}</span>
-        <span className="rounded-full bg-brand-muted px-2.5 py-0.5 text-[12px] font-semibold text-brand-dark">Christmas price</span>
+        <span className="font-display text-[30px] font-bold leading-none tracking-[-0.02em] text-keeper-ink">{formatMoney(cardPrice('photo'))}</span>
+        <span className="text-[14px] text-keeper-body">plus {formatMoney(shippingPrice())} postage</span>
       </div>
-      <p className="mt-2 text-[14px] leading-snug text-keeper-ink">
-        <span className="font-semibold">Design it free. Pay only when you post it.</span>{' '}
-        <span className="text-keeper-body">Plus {formatMoney(shippingPrice())} postage.</span>
-      </p>
-      <p className="mt-1 text-[12px] text-keeper-meta">Back to {formatMoney(offer.was)} after {CHRISTMAS_LAST_ORDER_LABEL}.</p>
+      <p className="mt-2 text-[14px] font-semibold leading-snug text-keeper-ink">Design it free. Pay only when you post it.</p>
     </div>
   );
 }
 
 /** One line, for under the order-by note once the arrival pop-up has said
  *  the rest (Aidan 2026-12-03: the full box pushed the upload below the
- *  fold). Still carries its end date beside the struck price.
- *
- *  Named for the photo route it was built for, but door-agnostic since
- *  2026-12-06: the Christmas three-card page passes source="maker" and
- *  gets the same struck line against its own £6.99. */
+ *  fold). Door-agnostic: the Christmas three-card page passes
+ *  source="maker". */
 export function PhotoOfferSlim({ className = '', source = 'photo' }: { className?: string; source?: CardSource }) {
-  const offer = christmasCardOffer(source);
-  if (!offer) return null;
   return (
     <p className={`text-[13px] leading-snug text-keeper-body ${className}`} data-testid="photo-offer-slim">
-      <s className="text-keeper-meta" aria-label={`Was ${formatMoney(offer.was)}`}>{formatMoney(offer.was)}</s>{' '}
-      <span className="font-bold text-keeper-ink">{formatMoney(offer.now)}</span>{' '}
-      <span className="font-semibold text-brand-dark">Christmas price</span>, back to {formatMoney(offer.was)} after {CHRISTMAS_LAST_ORDER_LABEL}. Design it free, pay only when you post it.
+      <span className="font-bold text-keeper-ink">{formatMoney(cardPrice(source))}</span> plus {formatMoney(shippingPrice())} postage. Design it free, pay only when you post it.
     </p>
   );
 }
@@ -59,11 +49,13 @@ const ARRIVAL_SEEN = 'celebrait:photo-arrival-seen';
  *  steps and how long, then one button. Closing it any way (button, X,
  *  tapping outside, Esc) leaves them on the upload. Once per tab. */
 export function PhotoArrival({ enabled }: { enabled: boolean }) {
+  // Christmas-only by its own clock now, not by the old Christmas price:
+  // the pop-up's title and its order-by line are about Christmas.
+  const xmas = christmasPhase() === 'open';
   const [open, setOpen] = useState(() => {
-    if (!enabled || !christmasPhotoOffer()) return false;
+    if (!enabled || !xmas) return false;
     try { return window.sessionStorage.getItem(ARRIVAL_SEEN) !== '1'; } catch { return true; }
   });
-  const offer = christmasPhotoOffer();
   // /admin/maker counts which way they left it: the button, or the X /
   // outside / Esc.
   const close = (how: 'popstart' | 'popclose') => {
@@ -71,7 +63,7 @@ export function PhotoArrival({ enabled }: { enabled: boolean }) {
     setOpen(false);
     try { window.sessionStorage.setItem(ARRIVAL_SEEN, '1'); } catch { /* private mode */ }
   };
-  if (!offer) return null;
+  if (!xmas) return null;
   const steps = ['Add a photo of them', 'Describe the scene you want', `We draw it, ${DRAW_TIME.wholeCard}`];
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) close('popclose'); }}>
@@ -81,9 +73,7 @@ export function PhotoArrival({ enabled }: { enabled: boolean }) {
           Design them an Unbinnable Christmas Card
         </DialogTitle>
         <div className="mt-3 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-          <s className="text-[17px] text-keeper-meta" aria-label={`Was ${formatMoney(offer.was)}`}>{formatMoney(offer.was)}</s>
-          <span className="font-display text-[34px] font-bold leading-none tracking-[-0.02em] text-keeper-ink">{formatMoney(offer.now)}</span>
-          <span className="rounded-full bg-brand-muted px-2.5 py-0.5 text-[12px] font-semibold text-brand-dark">Christmas price</span>
+          <span className="font-display text-[34px] font-bold leading-none tracking-[-0.02em] text-keeper-ink">{formatMoney(cardPrice('photo'))}</span>
         </div>
         <p className="mt-1 text-[13px] text-keeper-body">Plus {formatMoney(shippingPrice())} postage.</p>
 
@@ -110,7 +100,7 @@ export function PhotoArrival({ enabled }: { enabled: boolean }) {
         </button>
 
         <p className="mt-3 text-center text-[12px] text-keeper-meta">
-          {christmasOrderLine()} The price goes back to {formatMoney(offer.was)} after that.
+          {christmasOrderLine()}
         </p>
       </DialogContent>
     </Dialog>

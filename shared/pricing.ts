@@ -100,8 +100,8 @@ export const PRICING_TIERS: PricingTier[] = [
     tagline: 'For them',
     blurb: 'The real thing in the post, with a free digital link to share too.',
     // ⚠️ THE "FROM" PRICE, NOT THE ONLY PRICE (2026-08-27). Cards are
-    // priced by door (CARD_PRICES_GBP): £4.99 off the shelf, £6.99 for
-    // either made-for-them door since 2026-11-27. This tier exists for the
+    // priced by door (CARD_PRICES_GBP), £4.99 on every door since
+    // 2026-12-08. This tier exists for the
     // /pricing page's headline, so it carries the cheapest. The AMOUNT
     // CHARGED always comes from cardPrice(card.source), never from
     // here — see UX_THREE_DOORS.md §8a.
@@ -410,29 +410,35 @@ export function tierPriceGBP(id: TierId): number {
 /** Which door produced a card. Mirrors `cards.source`. */
 export type CardSource = 'rack' | 'maker' | 'photo';
 
-// ⚠️ £6.99 ON BOTH MADE-FOR-THEM DOORS since 2026-11-27, and the reason
-// is arithmetic rather than taste. Working the Christmas ad out: Prodigi
-// charges £3.90 all in for a card (items £0.75, shipping £2.50, tax
-// £0.65); add the Stripe fee and ~£0.21 of tokens for the drawing, and a
-// £4.99 card left about £3.50 an order. A cost per purchase under £3.50
-// on cold Meta traffic, in December, is not a target anyone hits, so the
-// campaign would have paid to make cards. At £6.99 the same order leaves
-// about £5.50 — a reachable target — and £6.99 + £2.95 postage still
-// lands at £9.94, under the ten-pound line. Aidan: "Go for it, photo
-// route as well."
+// ⚠️ £4.99 ON EVERY DOOR, PERMANENTLY, from 2026-12-08 (Aidan: "update
+// pricing site wide to £4.99 plus postage on everything, not an Xmas
+// offer"). One price, no ladder, no "was" figure anywhere.
 //
-// Before cutting these again, do the same sum with Prodigi's current
-// invoice: the floor is set by what an order has to be worth for paid
-// traffic to make sense, not by what a rival charges for stock designs.
+// History, because this number has moved four times and the reasons
+// matter next time someone reaches for it:
+//   - 2026-08-27 the three-door ladder (£4.99 / £5.99 / £6.99) replaced
+//     the flat £8.99.
+//   - 2026-11-11 photo cut to £4.99 to match The Card Studio.
+//   - 2026-11-27 both made-for-them doors back to £6.99, on arithmetic:
+//     Prodigi charges £3.90 all in (items £0.75, shipping £2.50, tax
+//     £0.65); with the Stripe fee and ~£0.21 of tokens a £4.99 card left
+//     about £3.50 an order, and a cost per purchase under £3.50 on cold
+//     Meta traffic in December is not a target anyone hits. At £6.99 it
+//     left about £5.50.
+//   - 2026-12-03 / 12-06 a £4.99 "Christmas price" with £6.99 struck
+//     through and "back to £6.99 after 14 December" beside it.
+//   - 2026-12-08 £4.99 everywhere, for good. The 11-27 sum still holds —
+//     about £3.50 an order before ad spend — so this is a bet on
+//     conversion at the lower price, not a free lunch. Every strikethrough
+//     went with it: a struck £6.99 is only an honest reference price
+//     (DMCC Act 2024 / CMA guidance) while the price genuinely returns to
+//     it, and now it never will.
+//
+// client/index.html's JSON-LD states the price by hand; keep in step.
 export const CARD_PRICES_GBP: Record<CardSource, number> = {
   rack: 499,   // pre-made stock, no generation spend — parked (/admin/site)
-  maker: 699,  // written and drawn for them (~£0.21 of tokens)
-  // Was £6.99 until 2026-11-11, cut to £4.99 to match The Card Studio,
-  // back at £6.99 from 2026-11-27 (see the sum above). This is the LIST
-  // price. While Christmas orders are open a photo card sells at
-  // CHRISTMAS_PHOTO_PRICE instead (cardPrice below).
-  // client/index.html's JSON-LD states this price by hand; keep in step.
-  photo: 699,
+  maker: 499,  // written and drawn for them (~£0.21 of tokens)
+  photo: 499,  // drawn from their photo
 };
 
 /** The GBP price (minor units) of a card from a given door. Unknown or
@@ -555,59 +561,10 @@ export function cardPrices(m: MarketId = marketId()): Readonly<Record<CardSource
 export function cardPrice(source: string | null | undefined, m: MarketId = marketId()): number {
   const table = pricesFor(m).card;
   const key = ((source ?? 'photo') in table ? (source ?? 'photo') : 'photo') as CardSource;
-  // The Christmas price moves every priced door at once: every screen,
-  // both checkouts and the server's Stripe charge come through here.
-  // CHRISTMAS_PRICED_DOORS is declared below; this only runs on a call.
-  if (m === 'GB' && CHRISTMAS_PRICED_DOORS.includes(key) && christmasPhase() === 'open') return CHRISTMAS_CARD_PRICE;
+  // Every screen, both checkouts and the server's Stripe charge (price
+  // data built from this, never a stored Stripe Price) come through here.
   return table[key];
 }
-
-/** THE CHRISTMAS PRICE (Aidan 2026-12-03 photo, 2026-12-06 three-card).
- *  £4.99 while Christmas orders are open (christmasPhase() === 'open',
- *  i.e. up to and including Monday 14 December, the same clock as the
- *  "Order by" line), then back to the £6.99 list price on its own. GB
- *  only, postage unchanged.
- *
- *  2026-12-06: extended from the photo door to the three-card door
- *  ("4.99 like the photo route please") when the Christmas ad spend moved
- *  off /photo and onto /create. The DMCC reasoning below applies to the
- *  maker door more cleanly than it ever did to photo: the maker price has
- *  been £6.99 throughout, never discounted, so £6.99 is an unarguably
- *  genuine reference price that it genuinely returns to on 15 December.
- *  `rack` is deliberately NOT in the list: it is parked and already
- *  £4.99, so it would strike a price through against nothing.
- *
- *  WHY IT ENDS, AND WHY THE STRIKETHROUGH SAYS WHEN: Aidan wanted £6.99
- *  crossed out. A struck-out "was" price must be genuine under the DMCC
- *  Act 2024 and the CMA's pricing guidance, and the photo price was £4.99
- *  from 11 to 27 November with only six days at £6.99 since. A permanent
- *  strikethrough would be a misleading reference price. Framed as a
- *  Christmas price that genuinely returns to £6.99 after the last order
- *  date, and saying so next to the struck price, it is an honest
- *  comparison with the price that follows. So: the "Back to £6.99 after
- *  ..." line always travels with the strikethrough, and if Aidan decides
- *  to keep £4.99 after Christmas, the strikethrough has to go with it.
- *  Offered the choice on 2026-12-03 he picked this framing. */
-export const CHRISTMAS_CARD_PRICE = 499;
-
-/** The doors the Christmas price applies to. Everything else keeps its
- *  list price. */
-const CHRISTMAS_PRICED_DOORS: readonly CardSource[] = ['photo', 'maker'];
-
-/** The Christmas offer on a given door right now, or null when that door
- *  is not in the offer, the market is not GB, or the cut-off has passed.
- *  `was` is the list price the strikethrough shows, and callers must put
- *  "back to <was> after <CHRISTMAS_LAST_ORDER_LABEL>" beside it. */
-export function christmasCardOffer(source: CardSource = 'photo', m: MarketId = marketId()): { now: number; was: number } | null {
-  if (m !== 'GB' || !CHRISTMAS_PRICED_DOORS.includes(source) || christmasPhase() !== 'open') return null;
-  return { now: CHRISTMAS_CARD_PRICE, was: CARD_PRICES_GBP[source] };
-}
-
-/** The Christmas offer on photo cards right now, or null. */
-export function christmasPhotoOffer(m: MarketId = marketId()): { now: number; was: number } | null {
-  return christmasCardOffer('photo', m);
-}
-
 
 /** Postage for an order. GB resolves the tier (historical orders can
  *  carry express/overnight); ZA sells one courier option, so every tier
@@ -672,13 +629,7 @@ export function envelopeStickerPrice(
  *  for crawlers: the photo card ("price": "6.99") and postage ("value":
  *  "2.95"). Rewrite them to the active market's. A no-op in GB. */
 export function marketizeShellPrices(html: string, m: MarketId = marketId()): string {
-  // client/index.html states the photo LIST price by hand; while the
-  // Christmas price runs, Google should see the price people are charged.
-  if (m === 'GB') {
-    const now = cardPrice('photo', 'GB');
-    const list = CARD_PRICES_GBP.photo;
-    return now === list ? html : html.replace(new RegExp(`("price":\\s*")${(list / 100).toFixed(2).replace('.', '\\.')}(")`, 'g'), `$1${(now / 100).toFixed(2)}$2`);
-  }
+  if (m === 'GB') return html;
   const major = (minor: number) => (minor / 100).toFixed(2);
   const esc = (s: string) => s.replace('.', '\\.');
   const gbT = transitWorkingDays('GB');
